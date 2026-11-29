@@ -56,9 +56,10 @@ Checked in 2a: Cloudflare's free limit is 25 MiB per file and the DuckDB-WASM bi
 
 ## 8. Later, not designed here
 - **A Stripe fake and a deployed target.** First measure whether the current fake limits throughput. The better case for a new one is fidelity: speaking Stripe's API would load the target's real adapter. Keep it private, set a budget alarm, check host terms.
-- **Holdfast against holdfast-ex.** Black boxes only, no tuning once runs begin, with and without a limit of about 25 requests a second. Holdfast treats only 5xx from the fake as transient, so a limit imposed by the proxy would answer `503` unless that changes.
+- **Holdfast against holdfast-ex,** the last stage. Not built. Its method is fixed ahead of any run: black boxes only, no tuning once runs begin ([ADR 0012](adr/0012-comparison-method.md)), with and without a limit of about 25 provider requests a second, imposed by the proxy as a `503` ([ADR 0013](adr/0013-rate-limit-in-the-proxy.md)). What must exist first is listed under ADR 0012's consequences.
 
 ## 9. Open questions
 1. Settled before slice 1b: the proxy is in Go (ADR 0003), confirmed by Dan.
 2. Settled in slice 1a: the adapter runs the target's own seed script (§2).
 3. Settled in slice 2a: raw files of chosen runs in `runs/curated/<name>/`; the first is one default storm (ADR 0009).
+4. Open: how the comparison's results are shown (a page on the site, a document, or both) and how its forty recordings are published. Dan, before the run sheet (ADR 0012).
