@@ -6,7 +6,7 @@ The question the data should answer on sight: many bids land at once, they get o
 
 ![Price staircase of one recorded storm: accepted bids climb in steps, with the bids that did not count marked around them.](docs/img/staircase.png)
 
-One recorded storm on one laptop, against a local Holdfast and its payment fake. Dig into it at [bid-storm.pages.dev](https://bid-storm.pages.dev).
+One recorded storm on one laptop, against a local Holdfast and its payment fake. Dig into it at [bid-storm.pages.dev](https://bid-storm.pages.dev), or read the [case study](docs/case-study.md).
 
 **Status:** version one (slices 1a to 2d). A storm against a local Holdfast is recorded end to end, converted, checked, and shown on a static page built from one published recording. CI tests it all and deploys the page from `main`. The page includes where each bid's time went, and the recording proxy's cost has been [measured](docs/proxy-cost.md). Each injected fault has a story there, with a ledger of the holds. A second page shows [sweeps](https://bid-storm.pages.dev/sweeps.html) over request rate, hold delay and decline rate. Design: [docs/spec.md](docs/spec.md) and [docs/adr/](docs/adr/). Synthetic users and auctions only, against local deployments.
 
@@ -50,7 +50,7 @@ Needs Node 26, pnpm and uv.
 make site
 ```
 
-This checks the published recording (`runs/curated/first-storm`), prepares its data and builds the page into `site/dist`. `cd site && pnpm preview` serves it; `pnpm test:e2e` runs the browser tests and `pnpm readme-image` redraws the picture above.
+This checks the published recording (`runs/curated/first-storm`), prepares its data and builds the page into `site/dist`. `cd site && pnpm preview` serves it; `pnpm test:e2e` runs the browser tests and `pnpm readme-image` redraws the picture above and the case study's.
 
 CI deploys `site/dist` to Cloudflare Pages ([bid-storm.pages.dev](https://bid-storm.pages.dev)) on pushes to `main`. In a fork it stays off until the repository has the variable `CLOUDFLARE_PROJECT` and the secrets `CLOUDFLARE_API_TOKEN` (permission: Account, Cloudflare Pages, Edit) and `CLOUDFLARE_ACCOUNT_ID`. The project is a direct-upload one, made once with `wrangler pages project create <name> --production-branch main`.
 
