@@ -47,8 +47,13 @@ Each ends before the next starts.
 | 2b | Latency forensics | Click a slow bid and see where its time went |
 | 2c | Failures and recovery | Each injected fault type has a visible story |
 | 2d | Sweeps over rate, hold delay, decline rate | A sweep page with spread and a short finding, including what it doesn't show |
+| 3a | Comparison: the design page | How Holdfast and holdfast-ex differ by design, each claim cited at a named commit, with what a fair test needs and what can't be tested (ADR 0014) |
+| 3b | Comparison: a holdfast-ex target | One command storms one instance of either system with fresh state; a rehearsal of each settles |
+| 3c | Comparison: the limit and a harness that can tell | ADR 0013's limit works and is tested; harness failures are told apart from target results |
+| 3d | Comparison: the run sheet | Commits, machine, versions and order named and merged before any run |
+| 3e | Comparison: the runs | Twelve published recordings and a measured section with spread in words |
 
-Version one ends at 2d. 2a is a fair stopping point. 2d is built: sixty storms, a page at `sweeps.html`, and per-run summaries as its data and the runs themselves published packed (ADR 0011).
+Version one ends at 2d. 2a is a fair stopping point. 2d is built: sixty storms, a page at `sweeps.html`, and per-run summaries as its data and the runs themselves published packed (ADR 0011). The comparison, 3a to 3e, is the last stage, as lightened by [ADR 0014](adr/0014-lighter-comparison.md); 3a is its fair stopping point.
 
 Checked in 2a: Cloudflare's free limit is 25 MiB per file and the DuckDB-WASM binary was over 30 MiB, so the first views read prepared JSON and in-browser queries wait until a view needs them (ADR 0009).
 
@@ -56,10 +61,10 @@ Checked in 2a: Cloudflare's free limit is 25 MiB per file and the DuckDB-WASM bi
 
 ## 8. Later, not designed here
 - **A Stripe fake and a deployed target.** First measure whether the current fake limits throughput. The better case for a new one is fidelity: speaking Stripe's API would load the target's real adapter. Keep it private, set a budget alarm, check host terms.
-- **Holdfast against holdfast-ex,** the last stage. Not built. Its method is fixed ahead of any run: black boxes only, no tuning once runs begin ([ADR 0012](adr/0012-comparison-method.md)), with and without a limit of about 25 provider requests a second, imposed by the proxy as a `503` ([ADR 0013](adr/0013-rate-limit-in-the-proxy.md)). What must exist first is listed under ADR 0012's consequences.
+- **Holdfast against holdfast-ex,** the last stage. Not built. Its method is fixed ahead of any run: black boxes only, no tuning once runs begin ([ADR 0012](adr/0012-comparison-method.md), lightened by [ADR 0014](adr/0014-lighter-comparison.md) to one rate, one instance each and twelve runs), with and without a limit of about 25 provider requests a second, imposed by the proxy as a `503` ([ADR 0013](adr/0013-rate-limit-in-the-proxy.md)). What must exist first is listed under ADR 0012's consequences.
 
 ## 9. Open questions
 1. Settled before slice 1b: the proxy is in Go (ADR 0003), confirmed by Dan.
 2. Settled in slice 1a: the adapter runs the target's own seed script (§2).
 3. Settled in slice 2a: raw files of chosen runs in `runs/curated/<name>/`; the first is one default storm (ADR 0009).
-4. Open: how the comparison's results are shown (a page on the site, a document, or both) and how its forty recordings are published. Dan, before the run sheet (ADR 0012).
+4. Settled in ADR 0014: a page on the site with its source as a document, and the twelve recordings published packed as in ADR 0011.
