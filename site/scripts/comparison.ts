@@ -19,7 +19,13 @@ marked.use({
   },
 });
 
-const body = marked.parse(markdown, { async: false });
+// A wide table scrolls sideways, so its wrapper is a region the keyboard can reach. Each is
+// labelled differently, as a page may not have two landmarks with the same name.
+let tables = 0;
+const body = marked
+  .parse(markdown, { async: false })
+  .replaceAll('<table>', () => `<div class="table-scroll" tabindex="0" role="region" aria-label="Table ${++tables}">\n<table>`)
+  .replaceAll('</table>', '</table>\n</div>');
 const page = `<!doctype html>
 <html lang="en">
   <head>

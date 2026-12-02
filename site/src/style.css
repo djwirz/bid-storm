@@ -112,7 +112,9 @@ figcaption { font-weight: 600; font-size: 0.95rem; }
 .run.invalid { fill: var(--surface) !important; stroke: var(--text); stroke-width: 1.5; }
 
 /* The comparison page, built from markdown. */
-.doc table { border-collapse: collapse; width: 100%; font-size: 0.9rem; margin: 1rem 0; display: block; overflow-x: auto; }
+.doc .table-scroll { overflow-x: auto; margin: 1rem 0; }
+.doc .table-scroll:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.doc table { border-collapse: collapse; width: 100%; font-size: 0.9rem; }
 .doc th, .doc td { border: 1px solid var(--grid); padding: 0.4rem 0.6rem; text-align: left; vertical-align: top; min-width: 9rem; }
 .doc th { background: var(--panel); }
 .doc code { font-size: 0.85em; }
