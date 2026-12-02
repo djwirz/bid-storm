@@ -147,14 +147,15 @@ for round in $(seq "$ROUNDS"); do
       continue
     fi
     code=0
-    attempt_run "$n" "$round" "$round" "$system" "$condition" 1 || code=$?
+    # Nothing in a run may read the loop's input, or the loop ends early.
+    attempt_run "$n" "$round" "$round" "$system" "$condition" 1 </dev/null || code=$?
     [ "$code" -ne 4 ] || retries+=("$system $condition")
   done < <(order_for "$round")
   for i in ${!retries[@]+"${!retries[@]}"}; do
     read -r system condition <<<"${retries[$i]}"
     n=$((n + 1))
     code=0
-    attempt_run "$n" "$round" "$round" "$system" "$condition" 2 || code=$?
+    attempt_run "$n" "$round" "$round" "$system" "$condition" 2 </dev/null || code=$?
     [ "$code" -ne 4 ] || echo "SLOT EMPTY: $system $condition seed $round failed twice (harness)" | tee -a "$OUT/summary.txt"
   done
 done

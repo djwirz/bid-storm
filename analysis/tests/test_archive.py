@@ -107,3 +107,18 @@ def test_a_comparison_file_with_anything_else_is_not_packed(tmp_path, change):
     (folder / "comparison.json").write_text(json.dumps(comparison(**change)))
     with pytest.raises(Unreadable):
         pack(tmp_path / "runs", tmp_path / "a.tar.xz")
+
+
+@pytest.mark.parametrize(
+    "key", [f"cancel:pi_fake_{'a1' * 16}:pQ6GyX5l9h5Qfigl", f"capture:pi_fake_{'0f' * 16}:QhRrdlRQuMrebJi"]
+)
+def test_the_keys_holdfast_ex_sends_are_packed(tmp_path, key):
+    recording(tmp_path, idempotency_key=key)
+    pack(tmp_path / "runs", tmp_path / "a.tar.xz")
+
+
+def test_a_holdfast_ex_manifest_is_packed(tmp_path):
+    folder = recording(tmp_path)
+    manifest = {"schema_version": 2, "target": {"auction_id": AUCTION, "name": "holdfast-ex"}}
+    (folder / "manifest.json").write_text(json.dumps(manifest))
+    pack(tmp_path / "runs", tmp_path / "a.tar.xz")

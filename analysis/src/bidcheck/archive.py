@@ -53,7 +53,10 @@ SHAPES = {
     "auction_id": UUID,
     "bid_id": UUID,
     "intent_id": r"pi_fake_[0-9a-f]{32}",
-    "idempotency_key": rf"{UUID}|[0-9a-f]{{8}}-\d+|(cancel_hold|capture):{UUID}:\d+",
+    "idempotency_key": (
+        rf"{UUID}|[0-9a-f]{{8}}-\d+|(cancel_hold|capture):{UUID}:\d+"
+        r"|(cancel|capture):pi_fake_[0-9a-f]{32}:[A-Za-z0-9_-]{10,32}"
+    ),
     "bidder": r"Bidder [0-9a-f]{1,8}",
     "server_at": r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z",
     "run_id": r"\d{8}T\d{6}\.\d{3}Z-s\d+",
@@ -65,7 +68,7 @@ SHAPES = {
     "go_version": r"go[0-9a-z.]+",
     "os": WORD,
     "arch": r"[a-z0-9]{1,16}",
-    "name": WORD,
+    "name": r"[a-z_.-]{1,32}",
     "hold_ms": NUMBER,
     "invalid_reasons": SENTENCE,
     "harness_failures": SENTENCE,
