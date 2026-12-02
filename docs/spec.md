@@ -47,7 +47,7 @@ Each ends before the next starts.
 | 2b | Latency forensics | Click a slow bid and see where its time went |
 | 2c | Failures and recovery | Each injected fault type has a visible story |
 | 2d | Sweeps over rate, hold delay, decline rate | A sweep page with spread and a short finding, including what it doesn't show |
-| 3a | Comparison: the design page | How Holdfast and holdfast-ex differ by design, each claim cited at a named commit, with what a fair test needs and what can't be tested (ADR 0014) |
+| 3a | Comparison: the design page | How Holdfast and holdfast-ex differ by design, each claim cited at a named commit, with what a fair test needs and what can't be tested (ADR 0014). Built: `docs/comparison/design.md`, shown at `comparison.html` |
 | 3b | Comparison: a holdfast-ex target | One command storms one instance of either system with fresh state; a rehearsal of each settles. Built: `-target holdfast-ex`, `internal/target/holdfastex`, `targets/compare/` |
 | 3c | Comparison: the limit and a harness that can tell | ADR 0013's limit works and is tested; harness failures are told apart from target results |
 | 3d | Comparison: the run sheet | Commits, machine, versions and order named and merged before any run |
