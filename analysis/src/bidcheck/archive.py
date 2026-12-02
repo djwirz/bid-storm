@@ -17,6 +17,7 @@ import tarfile
 import tempfile
 from pathlib import Path
 
+from .compare import summarize as summarize_comparison
 from .convert import Unreadable
 from .cost import measure, report
 from .sweep import summarize
@@ -193,6 +194,17 @@ def verify(curated: Path) -> list[str]:
             if new != old:
                 differs = sorted(k for k in new.keys() | old.keys() if new.get(k) != old.get(k))
                 problems.append(f"sweep: {old['run_id']} differs in {', '.join(differs)}")
+        compared = curated / "comparison"
+        if compared.exists():
+            runs = unpack(compared / "runs.tar.xz", Path(work) / "comparison")
+            published = json.loads((compared / "summary.json").read_text())["runs"]
+            rebuilt = sorted((summarize_comparison(run) for run in runs), key=lambda r: r["order"])
+            if len(rebuilt) != len(published):
+                problems.append(f"comparison: {len(rebuilt)} runs packed, {len(published)} in the summary")
+            for new, old in zip(rebuilt, published, strict=False):
+                if new != old:
+                    differs = sorted(k for k in new.keys() | old.keys() if new.get(k) != old.get(k))
+                    problems.append(f"comparison: {old['run_id']} differs in {', '.join(differs)}")
         cost = curated / "proxy-cost"
         runs = unpack(cost / "runs.tar.xz", Path(work) / "proxy-cost")
         if report([measure(run) for run in runs]) != (cost / "report.md").read_text():

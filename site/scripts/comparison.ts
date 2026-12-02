@@ -1,10 +1,11 @@
-// Builds comparison.html from docs/comparison/design.md, so the page and the document are one text.
+// Builds comparison.html from docs/comparison/design.md and results.md, so the page and the documents are one text.
 // Run by `pnpm build` and `pnpm dev`. The output is not committed.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { marked } from 'marked';
 
 const SOURCE = 'https://github.com/djwirz/bid-storm/blob/main/docs/comparison/design.md';
-const markdown = readFileSync(new URL('../../docs/comparison/design.md', import.meta.url), 'utf8');
+const read = (name: string) => readFileSync(new URL(`../../docs/comparison/${name}`, import.meta.url), 'utf8');
+const markdown = `${read('design.md')}\n\n---\n\n${read('results.md')}`;
 
 // Links in the document are relative to docs/comparison/, which the page can't serve. Send them to the repository.
 marked.use({
@@ -30,7 +31,7 @@ const page = `<!doctype html>
     <main class="doc">
       <p><a href="./">← Anatomy of one storm</a></p>
       ${body}
-      <p class="note">Generated from <a href="${SOURCE}">docs/comparison/design.md</a>.</p>
+      <p class="note">Generated from <a href="${SOURCE}">docs/comparison/design.md</a> and <a href="${SOURCE.replace('design', 'results')}">results.md</a>.</p>
     </main>
   </body>
 </html>
