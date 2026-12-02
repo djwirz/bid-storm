@@ -42,12 +42,19 @@ const (
 // errNotUsable means the run happened and was saved, but shouldn't be used as it is.
 var errNotUsable = errors.New("the recording is kept, but the run is not usable")
 
+// errHarness means the generator, the proxy or the machine failed, so the run says nothing
+// about the target and may be repeated once (ADR 0012).
+var errHarness = errors.New("the recording is kept, but the harness failed")
+
 func main() {
 	// Ctrl-C cancels ctx, so a stopped run still gets its manifest.
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	switch err := run(ctx, os.Args[1:]); {
 	case errors.Is(err, flag.ErrHelp):
+	case errors.Is(err, errHarness):
+		fmt.Fprintln(os.Stderr, "bidstorm:", err)
+		os.Exit(4)
 	case errors.Is(err, errNotUsable):
 		fmt.Fprintln(os.Stderr, "bidstorm:", err)
 		os.Exit(3)
@@ -64,6 +71,8 @@ type options struct {
 	proxy        bool
 	subscribers  int
 	drainTimeout time.Duration
+	checkWait    time.Duration
+	providerRate int
 
 	params          schedule.Params
 	duration        time.Duration
@@ -115,6 +124,8 @@ func parse(args []string) (options, error) {
 	f.StringVar(&o.fakeURL, "fake-url", "http://127.0.0.1:4010", "the Stripe fake the proxy forwards to (this machine only)")
 	f.IntVar(&o.subscribers, "subscribers", 4, "live-stream subscribers")
 	f.DurationVar(&o.drainTimeout, "drain-timeout", 90*time.Second, "how long to wait for the close and every hold to be settled")
+	f.DurationVar(&o.checkWait, "check-wait", 60*time.Second, "how long the target's own checker may wait for the target to settle")
+	f.IntVar(&o.providerRate, "provider-limit", 0, "forward at most this many requests a second to the fake and answer the rest 503 (ADR 0013; 0 is no limit)")
 	if err := f.Parse(args); err != nil {
 		return o, err
 	}
@@ -138,8 +149,11 @@ func parse(args []string) (options, error) {
 	if o.auction < time.Second || o.priceEvery <= 0 || o.pollEvery <= 0 || o.maxInFlight <= 0 {
 		return o, errors.New("-auction must be at least 1s; intervals and -max-in-flight must be positive")
 	}
-	if o.subscribers < 0 || o.drainTimeout <= 0 {
-		return o, errors.New("-subscribers can't be negative and -drain-timeout must be positive")
+	if o.subscribers < 0 || o.drainTimeout <= 0 || o.checkWait < time.Second {
+		return o, errors.New("-subscribers can't be negative, -drain-timeout must be positive and -check-wait at least 1s")
+	}
+	if o.providerRate < 0 || o.providerRate > 0 && !o.proxy {
+		return o, errors.New("-provider-limit can't be negative, and it needs the recording proxy (-proxy)")
 	}
 	if err := target.CheckLoopback("http://" + o.proxyListen); o.proxy && err != nil {
 		return o, fmt.Errorf("-proxy-listen: %w", err)
@@ -200,7 +214,7 @@ func run(ctx context.Context, args []string) error {
 	var holds *proxy.Proxy
 	var proxyServer *http.Server
 	if o.proxy {
-		if holds, proxyServer, err = startProxy(o.proxyListen, o.fakeURL); err != nil {
+		if holds, proxyServer, err = startProxy(o.proxyListen, o.fakeURL, o.providerRate); err != nil {
 			return err
 		}
 		defer proxyServer.Close()
@@ -247,6 +261,7 @@ func run(ctx context.Context, args []string) error {
 			PriceEveryUS: o.priceEvery.Microseconds(), PollEveryUS: o.pollEvery.Microseconds(),
 			PollTimeoutUS: o.pollTimeout.Microseconds(), RequestTimeoutUS: o.requestsTimeout.Microseconds(),
 			Proxy: o.proxy, Subscribers: o.subscribers, DrainTimeoutUS: o.drainTimeout.Microseconds(),
+			CheckWaitUS: o.checkWait.Microseconds(), ProviderLimitPS: o.providerRate,
 		},
 		Target: record.Target{
 			Name: adapter.Name(), URL: o.url, AuctionID: auctionID,
@@ -254,7 +269,7 @@ func run(ctx context.Context, args []string) error {
 		},
 		Machine:        record.Machine{OS: runtime.GOOS, Arch: runtime.GOARCH, CPUs: runtime.NumCPU()},
 		Generator:      generator(),
-		InvalidReasons: []string{"the run did not finish"},
+		InvalidReasons: []string{"the run did not finish"}, HarnessFailures: []string{"the run did not finish"},
 	}
 	manifestPath := filepath.Join(dir, "manifest.json")
 	// Written now too, so a crash leaves a recording that says it is incomplete.
@@ -302,7 +317,7 @@ func run(ctx context.Context, args []string) error {
 	var evidence record.EndOfRun
 	var check record.Check
 	if runErr == nil {
-		if check, err = adapter.Check(ctx, auctionID, o.fakeURL); err != nil {
+		if check, err = adapter.Check(ctx, auctionID, o.fakeURL, o.checkWait); err != nil {
 			fmt.Fprintln(os.Stderr, "bidstorm: no verdict from the target's checker:", err)
 		} else if err := record.SaveJSON(filepath.Join(dir, "check.json"), check); err != nil {
 			return err
@@ -322,6 +337,7 @@ func run(ctx context.Context, args []string) error {
 			proxyServer.Close()
 		}
 		held, results.HoldCalls = holds.Held()
+		results.OtherCalls, results.Refused = holds.Extras()
 	}
 	// After the checker, which waits for the target to be quiet.
 	if runErr == nil {
@@ -349,6 +365,7 @@ func run(ctx context.Context, args []string) error {
 	manifest.Target.InstancesSeen = slices.Compact(manifest.Target.InstancesSeen)
 	manifest.Complete = runErr == nil && writeErr == nil && len(results.DrainWaiting) == 0
 	manifest.InvalidReasons = storm.InvalidReasons(results, o.lagLimit, runErr, writeErr)
+	manifest.HarnessFailures = storm.HarnessFailures(results, o.lagLimit, runErr, writeErr)
 	manifest.Valid = len(manifest.InvalidReasons) == 0
 	if err := manifest.Save(manifestPath); err != nil {
 		return err
@@ -361,9 +378,11 @@ func run(ctx context.Context, args []string) error {
 	}
 	switch {
 	case runErr != nil:
-		return fmt.Errorf("%w: %w", errNotUsable, runErr)
+		return fmt.Errorf("%w: %w", errHarness, runErr)
 	case writeErr != nil:
-		return fmt.Errorf("%w: %w", errNotUsable, writeErr)
+		return fmt.Errorf("%w: %w", errHarness, writeErr)
+	case len(manifest.HarnessFailures) > 0:
+		return errHarness
 	case !manifest.Valid:
 		return errNotUsable
 	case results.AcceptedBids == 0:
@@ -383,18 +402,32 @@ func summarize(w io.Writer, dir string, m record.Manifest) {
 	fmt.Fprintf(w, "holds %v, stream events %d, reconnects %d, waited %s for the target\n",
 		r.HoldCalls, r.StreamEvents, r.StreamReconnects, ms(r.DrainUS).Round(time.Millisecond))
 	fmt.Fprintf(w, "send lag p99 %s, max %s; instances %v\n", ms(r.SendLagP99US), ms(r.SendLagMaxUS), m.Target.InstancesSeen)
+	if r.Refused != nil && (m.Settings.ProviderLimitPS > 0 || len(r.Refused) > 0) {
+		fmt.Fprintf(w, "provider limit %d a second: refused %v, other requests passed %d\n", m.Settings.ProviderLimitPS, r.Refused, r.OtherCalls)
+	}
+	// Whose fault: a harness failure is repeated once (ADR 0012); anything else is what the
+	// target did, and stays in.
+	harness := map[string]bool{}
+	for _, reason := range m.HarnessFailures {
+		harness[reason] = true
+	}
 	for _, reason := range m.InvalidReasons {
-		fmt.Fprintln(w, "INVALID:", reason)
+		if harness[reason] {
+			fmt.Fprintln(w, "HARNESS FAILURE:", reason)
+		} else {
+			fmt.Fprintln(w, "TARGET RESULT, run not clean:", reason)
+		}
 	}
 	fmt.Fprintln(w, "recording:", dir)
 }
 
 // startProxy listens for the target's calls to the fake.
-func startProxy(listen, fakeURL string) (*proxy.Proxy, *http.Server, error) {
+func startProxy(listen, fakeURL string, limit int) (*proxy.Proxy, *http.Server, error) {
 	p, err := proxy.New(fakeURL)
 	if err != nil {
 		return nil, nil, err
 	}
+	p.Limit(limit)
 	l, err := net.Listen("tcp", listen)
 	if err != nil {
 		return nil, nil, fmt.Errorf("recording proxy: %w", err)

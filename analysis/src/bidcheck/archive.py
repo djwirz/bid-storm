@@ -50,6 +50,7 @@ SHAPES = {
     "name": WORD,
     "hold_ms": NUMBER,
     "invalid_reasons": SENTENCE,
+    "harness_failures": SENTENCE,
     "drain_waiting": SENTENCE,
     "message": SENTENCE,
     **dict.fromkeys(

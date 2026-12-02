@@ -37,7 +37,15 @@ def usable(run: Run):
     if not m["complete"]:
         yield "the manifest says the run is not complete"
     if not m["valid"]:
-        yield "the manifest says the recording is not valid: " + "; ".join(m["invalid_reasons"])
+        # Whose fault: a harness failure says nothing about the target and is repeated once
+        # (ADR 0012); the rest is what the target did. Older manifests don't say, so they are
+        # reported as they always were.
+        kind = ""
+        if "harness_failures" in m:
+            kind = "the harness failed: "
+            if not m["harness_failures"]:
+                kind = "the target's result, not a harness failure: "
+        yield "the manifest says the recording is not valid, " + kind + "; ".join(m["invalid_reasons"])
     if not m["settings"]["proxy"]:
         yield "holds weren't recorded (-proxy=false), so hold-first can't be checked"
     if m["settings"]["subscribers"] < 2:

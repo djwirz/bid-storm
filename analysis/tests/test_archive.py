@@ -1,3 +1,4 @@
+import json
 import tarfile
 
 import pytest
@@ -51,3 +52,16 @@ def test_text_of_an_unexpected_shape_is_not_packed(tmp_path, extra):
         pack(tmp_path / "runs", tmp_path / "a.tar.xz")
     # The refusal names the field, never the value.
     assert list(extra.values())[0] not in str(refused.value)
+
+
+def test_a_refusal_by_the_limit_and_its_manifest_fields_are_packed(tmp_path):
+    folder = recording(tmp_path, error_code="rate_limited")
+    manifest = {
+        "schema_version": 2,
+        "target": {"auction_id": AUCTION},
+        "harness_failures": ["generator fell behind: a send started 60ms late (limit 50ms)"],
+        "results": {"refused": {"authorize": 3, "other": 1}, "other_calls": 2},
+        "settings": {"provider_limit_per_s": 25, "check_wait_us": 600000000},
+    }
+    (folder / "manifest.json").write_text(json.dumps(manifest))
+    pack(tmp_path / "runs", tmp_path / "a.tar.xz")

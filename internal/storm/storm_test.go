@@ -304,3 +304,29 @@ func TestTimeline(t *testing.T) {
 		t.Fatalf("%+v", got)
 	}
 }
+
+func TestReasonsSayWhoseFaultItIs(t *testing.T) {
+	// The target never settled its holds and left one accepted bid without a hold: its result.
+	res := record.Results{
+		AcceptedBids: 2, HoldCalls: map[string]int{"authorize": 5},
+		DrainWaiting: []string{"3 holds not yet answered, released or captured"},
+		Timeline:     record.Timeline{AcceptedWithoutHold: 1},
+	}
+	if h := HarnessFailures(res, time.Second, nil, nil); len(h) != 0 {
+		t.Errorf("the target's result was called a harness failure: %v", h)
+	}
+	if all := InvalidReasons(res, time.Second, nil, nil); len(all) != 2 {
+		t.Errorf("%v", all)
+	}
+	// A generator that fell behind, skipped sends or stopped, or a proxy nobody was pointed at.
+	res = record.Results{SendLagMaxUS: 60_000, Skipped: 3, AcceptedBids: 1, HoldCalls: map[string]int{}}
+	h := HarnessFailures(res, 50*time.Millisecond, context.Canceled, errors.New("disk full"))
+	if len(h) != 5 {
+		t.Errorf("want 5 harness failures, got %v", h)
+	}
+	// Harness failures are a subset of every reason, in the same order.
+	all := InvalidReasons(res, 50*time.Millisecond, context.Canceled, errors.New("disk full"))
+	if len(all) != len(h) {
+		t.Errorf("all %v, harness %v", all, h)
+	}
+}
