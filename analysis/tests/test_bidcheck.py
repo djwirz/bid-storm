@@ -212,3 +212,14 @@ def test_an_invalid_run_says_whose_fault_it_is(tmp_path):
     run = synthetic()
     run.manifest.update(valid=False, invalid_reasons=["x"])
     assert not any("harness" in p for p in failures(run, tmp_path)["usable"])
+
+
+def test_calls_the_limit_refused_are_lines_in_the_recording_and_counted_apart(tmp_path):
+    # Found on the first real run under the limit: the check counted the refused lines as lost.
+    run = synthetic()
+    refused = hold("cancel", "b0", "pi_0", T + 5500, ok=False)
+    refused["error_code"] = "rate_limited"
+    run.events.append(refused)
+    assert "nothing_lost" in failures(run, tmp_path)
+    run.manifest["results"]["refused"] = {"authorize": 0, "cancel": 1}
+    assert "nothing_lost" not in failures(run, tmp_path)

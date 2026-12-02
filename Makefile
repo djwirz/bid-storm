@@ -23,6 +23,8 @@ site-data:
 	cp runs/curated/sweep/summary.json site/public/data/sweep.json
 	cp runs/curated/sweep/runs.tar.xz site/public/data/sweep-runs.tar.xz
 	cp runs/curated/proxy-cost/runs.tar.xz site/public/data/proxy-cost-runs.tar.xz
+	cp runs/curated/comparison/summary.json site/public/data/comparison.json
+	cp runs/curated/comparison/runs.tar.xz site/public/data/comparison-runs.tar.xz
 
 # The published sets of recordings: unpack them and check the published numbers follow.
 verify-recordings:

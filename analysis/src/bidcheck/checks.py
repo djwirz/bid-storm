@@ -57,6 +57,7 @@ def usable(run: Run):
 def nothing_lost(run: Run):
     results = run.manifest["results"]
     holds = results["hold_calls"] or {}
+    refused = results.get("refused") or {}
     counted = [
         ("schedule entries", "SELECT count(*) FROM schedule", results["scheduled"]),
         ("bid lines", "SELECT count(*) FROM bids", results["sent"]),
@@ -66,7 +67,12 @@ def nothing_lost(run: Run):
         ("accepted bids", "SELECT count(*) FROM accepted", results["accepted_bids"]),
     ]
     counted += [
-        (f"{op} lines", f"SELECT count(*) FROM holds WHERE op = '{op}'", holds.get(op, 0))
+        # A call the limit refused is a line in the recording but is counted apart (ADR 0013).
+        (
+            f"{op} lines",
+            f"SELECT count(*) FROM holds WHERE op = '{op}'",
+            holds.get(op, 0) + refused.get(op, 0),
+        )
         for op in ("authorize", "cancel", "capture")
     ]
     for what, sql, expected in counted:

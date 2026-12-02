@@ -71,6 +71,10 @@ One thing was changed at a time, five runs at each value. Each mark is a run; ho
 - **Accepted counts depend on these bidders**, who read the price ten times a second and bid just above it in an eight-second auction.
 - The pages have been tried only in Chromium, and not with a screen reader.
 
+## The comparison with holdfast-ex
+
+The same harness was pointed at holdfast-ex, an Elixir build of the same auction ([the page](comparison/results.md)). It began as a heavy plan (forty runs, two instances of each, a front proxy) and was cut to a design page first and twelve runs ([ADR 0014](adr/0014-lighter-comparison.md)). Seven of the twelve made a recording and six are usable; the machine would not go quiet enough for the other five. The page reports that, makes no claim of a winner, and says what a follow-up would need.
+
 ## How it was built
 
 Built with Claude Code. A spec and the first decision records came before any code. The work then went in seven thin slices, each planned and approved first and merged as its own pull request with a note on how it was tested. A changed decision got a new record, not an edit: the in-browser database was dropped when its binary proved too big for the host ([ADR 0009](adr/0009-prepared-json-for-the-first-views.md)).
@@ -105,6 +109,14 @@ The tests passed on all of these.
 
 - **The recordings were left out.** The sweep first published only a summary, to keep the repository small, going by a size never measured compressed. Compressed it was about a tenth of that. A plain question about why they weren't there put it right ([ADR 0011](adr/0011-publish-sweep-recordings.md)).
 - **A guess stated and missed.** Writing the expectation down before the sweep is what made it visible that request rate mattered more than thought.
+
+### The comparison
+
+- **A design page that said Holdfast had no failure handling.** It was written before its spec was read; reading it showed Holdfast has instance-failure handling and its own kill tests. The page was corrected before anything was merged.
+- **A loop that stopped after two runs.** A command inside the runner's loop read the loop's own input. Found in a rehearsal.
+- **A packer that refused holdfast-ex's recordings.** Its idempotency keys and its name had shapes nobody had listed. Found in a rehearsal.
+- **A repeat step that never ran.** A bash expansion that does nothing in macOS's bash 3.2. It was found only after all twelve runs, which by the method would set them all aside. They were kept instead, by choice, and reported as they are ([ADR 0015](adr/0015-report-the-comparison-as-run.md)).
+- **A check that counted refused calls as lost.** Found when the first run under the provider limit failed it; fixed, with no recording changed.
 
 ## What's next
 

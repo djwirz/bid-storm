@@ -10,6 +10,7 @@ bidcheck = "bidcheck.__main__:main"
 bidsite = "bidcheck.site:main"
 bidcost = "bidcheck.cost:main"
 bidsweep = "bidcheck.sweep:main"
+bidcompare = "bidcheck.compare:main"
 bidarchive = "bidcheck.archive:main"
 
 [dependency-groups]
