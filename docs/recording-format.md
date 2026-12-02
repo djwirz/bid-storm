@@ -43,7 +43,7 @@ One JSON object per line, in the order exchanges **finished**. Sort by a time or
 | `received_us`, `replied_us` | The request reached the proxy; the fake's answer had been read (or forwarding failed). The target gets the answer after `replied_us` |
 | `bid_id`, `auction_id` | From the authorize request. Cancel and capture name only the intent, so theirs come from the authorize reply that created it; `null` if that was never seen |
 | `intent_id`, `amount`, `idempotency_key` | As sent (the intent id of an authorize is from the reply). A cancel has no amount |
-| `http_status`, `ok`, `reason`, `retryable`, `error_code`, `transport_error` | The fake's answer. A `503` (`error_code` `transient`) says nothing about whether a hold exists, and the target asks again |
+| `http_status`, `ok`, `reason`, `retryable`, `error_code`, `transport_error` | The fake's answer. A `503` (`error_code` `transient`) says nothing about whether a hold exists, and the target asks again. With a provider limit on (ADR 0013), a request the proxy refused is recorded with `http_status` 503, `ok` and `reason` null and `error_code` `rate_limited`; it never reached the fake |
 
 **`stream`**: one event as one subscriber received it. `subscriber` (from 0), `arrived_us`, `event` (`snapshot`, `bid.accepted`, `auction.closed`), `version`, `amount`, `bidder` (the target's public alias; the winner on a close), `server_at` (the target's clock, as text) and `status`.
 
@@ -86,15 +86,18 @@ Written when the run starts and again when it ends.
 | `schema_version`, `run_id`, `started_us`, `ended_us` | |
 | `complete` | The whole schedule ran, the close reached every subscriber, every hold seen was settled and the events were saved |
 | `valid`, `invalid_reasons` | Whether the recording can be trusted: the generator kept up (spec §5) and no accepted bid is missing a stage. Not a verdict on the target |
+| `harness_failures` | The part of `invalid_reasons` that is the generator's, the proxy's or the machine's: it fell behind, skipped sends, saw no authorize, stopped early or could not write. Empty when what is wrong is the target's, such as holds it never settled. Only the first kind is repeated (ADR 0012). Recordings from before this field lack it |
 | `end_of_run` | `audit_saved`, `check_saved`. No bearing on `complete` or `valid` |
 | `schedule`, `schedule_from` | The schedule's `params`; `generated` or `file` |
-| `settings` | Auction length, lag limit, in-flight cap, price, poll and timeout intervals, whether the proxy ran, subscriber count, drain limit |
+| `settings` | Auction length, lag limit, in-flight cap, price, poll and timeout intervals, whether the proxy ran, subscriber count, drain limit, how long the target's checker may wait (`check_wait_us`) and the proxy's limit in requests a second (`provider_limit_per_s`, 0 for none) |
 | `target` | Name, URL, auction id, checkout commit and whether it was dirty, declared fake settings, instances seen |
 | `machine` | OS, architecture, CPU count |
 | `generator` | Go version, source revision and whether it was dirty |
-| `results` | Counts and send lag, for a quick look; the events are the record. `bids_by_last_status` is what replies last showed, not final state: most outbid bids are never read again. `hold_calls` is `null` when the proxy was off. `drain_us` is the wait for the target after the last reply and `drain_waiting` what never happened. `timeline` counts accepted bids with a stage missing |
+| `results` | Counts and send lag, for a quick look; the events are the record. `bids_by_last_status` is what replies last showed, not final state: most outbid bids are never read again. `hold_calls` is `null` when the proxy was off. `drain_us` is the wait for the target after the last reply and `drain_waiting` what never happened. `timeline` counts accepted bids with a stage missing. `other_calls` counts requests on other paths that passed the proxy, and `refused` the requests its limit answered `503` by `authorize`, `cancel`, `capture` or `other`; neither records a path |
 
 `invalid_reasons` on a recording whose generator was killed reads "the run did not finish".
+
+`bidstorm` exits 0 for a usable run, 3 for any other run that is not usable (for example, no bid was accepted, or the target left holds unsettled), and 4 for a harness failure. A runner repeats only a 4.
 
 ## `audit.json`
 The Stripe fake's own record of the run's auction, asked of the fake directly once the target's checker has finished: `v`, `auction_id`, `fetched_us` and `intents`, each with `intent_id`, `bid_id`, `amount`, `amount_capturable` and `status` (`requires_capture`, `canceled` or `succeeded`). Other auctions' intents are left out.

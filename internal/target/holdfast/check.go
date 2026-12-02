@@ -17,18 +17,15 @@ import (
 	"github.com/djwirz/bid-storm/internal/target"
 )
 
-// How long Holdfast's checker may wait for the auction to close and everything to settle.
-const checkWait = 60 * time.Second
-
 // Check implements target.Adapter with Holdfast's own server/src/check-invariants.ts, which
 // reads the database and the fake. A violation is a verdict, not an error: an error means
 // there is no verdict.
-func (a *Adapter) Check(ctx context.Context, auctionID, fakeURL string) (record.Check, error) {
+func (a *Adapter) Check(ctx context.Context, auctionID, fakeURL string, wait time.Duration) (record.Check, error) {
 	var none record.Check
 	if err := target.CheckLoopback(fakeURL); err != nil {
 		return none, fmt.Errorf("fake: %w", err)
 	}
-	ctx, cancel := context.WithTimeout(ctx, checkWait+60*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, wait+60*time.Second)
 	defer cancel()
 	tmp, err := os.MkdirTemp("", "bidstorm-check-*")
 	if err != nil {
@@ -39,7 +36,7 @@ func (a *Adapter) Check(ctx context.Context, auctionID, fakeURL string) (record.
 
 	cmd := exec.CommandContext(ctx, a.node, "src/check-invariants.ts",
 		"--auction", auctionID, "--fake", fakeURL, "--out", out,
-		"--wait", strconv.Itoa(int(checkWait.Seconds())))
+		"--wait", strconv.Itoa(int(wait.Seconds())))
 	cmd.Dir = filepath.Join(a.checkout, "server")
 	cmd.Env = a.scriptEnv()
 	var output strings.Builder

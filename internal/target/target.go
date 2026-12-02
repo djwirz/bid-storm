@@ -25,7 +25,9 @@ type Adapter interface {
 	InstanceHeader() string
 	// Check runs the target's own checker on an auction, against its database and the fake.
 	// Violations are part of the verdict; an error means there is no verdict.
-	Check(ctx context.Context, auctionID, fakeURL string) (record.Check, error)
+	// The checker may wait up to wait for the target to settle (ADR 0012 sets it long, so a slow
+	// recovery is seen and not cut off).
+	Check(ctx context.Context, auctionID, fakeURL string, wait time.Duration) (record.Check, error)
 }
 
 // CheckLoopback returns an error unless rawURL points at this machine. Version one loads

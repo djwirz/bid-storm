@@ -14,15 +14,19 @@ type Manifest struct {
 	// events were saved.
 	Complete bool `json:"complete"`
 	// Valid: complete, the generator kept up (spec §5) and no accepted bid is missing a stage.
-	Valid          bool            `json:"valid"`
-	InvalidReasons []string        `json:"invalid_reasons"`
-	Schedule       schedule.Params `json:"schedule"`
-	ScheduleFrom   string          `json:"schedule_from"` // "generated" or "file"
-	Settings       Settings        `json:"settings"`
-	Target         Target          `json:"target"`
-	Machine        Machine         `json:"machine"`
-	Generator      Generator       `json:"generator"`
-	Results        Results         `json:"results"`
+	Valid          bool     `json:"valid"`
+	InvalidReasons []string `json:"invalid_reasons"`
+	// HarnessFailures is the part of InvalidReasons that is the generator's, the proxy's or the
+	// machine's. A run with reasons but none of these is a run whose target did not settle or
+	// left something missing: a result, not a failure to run (ADR 0012).
+	HarnessFailures []string        `json:"harness_failures"`
+	Schedule        schedule.Params `json:"schedule"`
+	ScheduleFrom    string          `json:"schedule_from"` // "generated" or "file"
+	Settings        Settings        `json:"settings"`
+	Target          Target          `json:"target"`
+	Machine         Machine         `json:"machine"`
+	Generator       Generator       `json:"generator"`
+	Results         Results         `json:"results"`
 	// EndOfRun says which evidence files were saved. It has no bearing on Complete or Valid.
 	EndOfRun EndOfRun `json:"end_of_run"`
 }
@@ -45,6 +49,8 @@ type Settings struct {
 	Proxy            bool  `json:"proxy"` // false: holds were not recorded
 	Subscribers      int   `json:"subscribers"`
 	DrainTimeoutUS   int64 `json:"drain_timeout_us"`
+	CheckWaitUS      int64 `json:"check_wait_us"`        // how long the target's checker may wait to settle
+	ProviderLimitPS  int   `json:"provider_limit_per_s"` // the proxy's limit on requests to the fake; 0 is none
 }
 
 // Target describes what was stormed.
@@ -91,7 +97,11 @@ type Results struct {
 	UnresolvedBids  int            `json:"unresolved_bids"` // still pending when polling gave up
 	PriceReadErrors int            `json:"price_read_errors"`
 
-	HoldCalls        map[string]int `json:"hold_calls"` // authorize, cancel and capture requests seen
+	HoldCalls  map[string]int `json:"hold_calls"`  // authorize, cancel and capture requests that passed
+	OtherCalls int            `json:"other_calls"` // requests on any other path that passed
+	// Refused counts requests the limit answered with a 503 (ADR 0013), by authorize, cancel,
+	// capture or other. They never reached the fake.
+	Refused          map[string]int `json:"refused"`
 	StreamEvents     int            `json:"stream_events"`
 	StreamReconnects int            `json:"stream_reconnects"`
 	DrainUS          int64          `json:"drain_us"`      // waiting for the target after the last reply

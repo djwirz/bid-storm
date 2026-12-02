@@ -1,8 +1,13 @@
 package holdfastex
 
 import (
+	"context"
+	"net/http"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 // The task's output, built from the format strings in lib/mix/tasks/holdfast.check.ex.
@@ -73,5 +78,27 @@ func TestParseNoVerdictIsAnError(t *testing.T) {
 		if c, err := parseCheck(tc.out, "a1", tc.exit); err == nil {
 			t.Errorf("%s: got %+v", name, c)
 		}
+	}
+}
+
+func TestCheckPassesTheWaitOn(t *testing.T) {
+	dir := checkout(t)
+	args := filepath.Join(t.TempDir(), "args")
+	mix := filepath.Join(dir, "mix")
+	script := "#!/bin/sh\necho \"$@\" >> " + args + "\ncat <<'END'\n" + clean + "END\n"
+	if err := os.WriteFile(mix, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	a, err := New(http.DefaultClient, "http://localhost:3000", dir, mix, localDB)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := a.Check(context.Background(), "a1", "http://127.0.0.1:4010", 10*time.Minute)
+	if err != nil || c.BidsAccepted != 9 {
+		t.Fatalf("%+v %v", c, err)
+	}
+	got, _ := os.ReadFile(args)
+	if !strings.Contains(string(got), "--wait 600") {
+		t.Errorf("the checker was started with %q", got)
 	}
 }

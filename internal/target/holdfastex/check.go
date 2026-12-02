@@ -15,14 +15,11 @@ import (
 	"github.com/djwirz/bid-storm/internal/target"
 )
 
-// How long holdfast-ex's checker may wait for the auction to close and everything to settle.
-const checkWait = 60 * time.Second
-
 // Check implements target.Adapter with `mix holdfast.check`, which reads the event log and
 // the fake's record. The task prints text and takes no output file, and ADR 0012 forbids
 // changing the target for bid-storm, so the text is parsed. A violation is a verdict, not an
 // error: an error means there is no verdict.
-func (a *Adapter) Check(ctx context.Context, auctionID, fakeURL string) (record.Check, error) {
+func (a *Adapter) Check(ctx context.Context, auctionID, fakeURL string, wait time.Duration) (record.Check, error) {
 	var none record.Check
 	if err := target.CheckLoopback(fakeURL); err != nil {
 		return none, fmt.Errorf("fake: %w", err)
@@ -30,10 +27,10 @@ func (a *Adapter) Check(ctx context.Context, auctionID, fakeURL string) (record.
 	if !idPattern.MatchString(auctionID) {
 		return none, errors.New("not an auction id")
 	}
-	ctx, cancel := context.WithTimeout(ctx, checkWait+60*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, wait+60*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, a.mix, "holdfast.check", auctionID,
-		"--wait", strconv.Itoa(int(checkWait.Seconds())), "--fake", fakeURL)
+		"--wait", strconv.Itoa(int(wait.Seconds())), "--fake", fakeURL)
 	cmd.Dir = a.checkout
 	cmd.Env = a.taskEnv()
 	var output strings.Builder

@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 )
 
 func TestReadFakeEnvKeepsOnlyFakeSettings(t *testing.T) {
@@ -33,5 +34,25 @@ func TestTargetChoice(t *testing.T) {
 	}
 	if _, err := parse([]string{"-target", "stripe"}); err == nil {
 		t.Fatal("an unknown target was accepted")
+	}
+}
+
+func TestProviderLimitAndCheckWaitFlags(t *testing.T) {
+	t.Setenv("DATABASE_URL", "")
+	o, err := parse([]string{"-provider-limit", "25", "-check-wait", "10m"})
+	if err != nil || o.providerRate != 25 || o.checkWait != 10*time.Minute {
+		t.Fatalf("%+v %v", o, err)
+	}
+	for name, args := range map[string][]string{
+		"negative limit":   {"-provider-limit", "-1"},
+		"limit, no proxy":  {"-provider-limit", "25", "-proxy=false"},
+		"check wait of 0s": {"-check-wait", "0s"},
+	} {
+		if _, err := parse(args); err == nil {
+			t.Errorf("%s was accepted", name)
+		}
+	}
+	if o, err := parse(nil); err != nil || o.providerRate != 0 || o.checkWait != 60*time.Second {
+		t.Errorf("defaults changed: %+v %v", o, err)
 	}
 }

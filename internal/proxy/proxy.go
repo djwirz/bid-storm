@@ -32,6 +32,10 @@ type Proxy struct {
 	asking    map[string]bool    // bid ids whose authorize has no answer yet
 	held      map[string]bool    // bid ids that got a hold
 	calls     map[string]int     // by op
+	other     int                // requests on other paths that passed
+	refused   map[string]int     // by op, or "other", answered 503 by the limit
+
+	limit *limiter // nil: no limit
 }
 
 type intent struct {
@@ -48,7 +52,27 @@ func New(upstream string) (*Proxy, error) {
 		upstream: strings.TrimRight(upstream, "/"),
 		client:   contract.NewHTTPClient(30 * time.Second),
 		intents:  map[string]*intent{}, asking: map[string]bool{}, held: map[string]bool{}, calls: map[string]int{},
+		refused: map[string]int{},
 	}, nil
+}
+
+// Limit makes the proxy forward at most perSecond requests in any second, counted across every
+// path and every caller, and answer the rest at once with a 503 that never reaches the fake
+// (ADR 0013). Zero is no limit. Call it before serving.
+func (p *Proxy) Limit(perSecond int) {
+	p.limit = newLimiter(perSecond)
+}
+
+// Extras reports the requests the proxy doesn't record as holds: those on other paths that
+// passed, and those the limit refused, by op or "other".
+func (p *Proxy) Extras() (other int, refused map[string]int) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	refused = map[string]int{}
+	for k, n := range p.refused {
+		refused[k] = n
+	}
+	return p.other, refused
 }
 
 // Record starts recording the holds of one auction.
@@ -105,12 +129,22 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if op != "" {
 		ex = p.begin(op, body)
 	}
+	if !p.limit.allow() {
+		p.refuse(w, ex, op, received)
+		return
+	}
 
 	status, header, reply, err := p.forward(r, body)
 	replied := time.Now()
 	// Noted before the target gets the answer, so a cancel that follows finds its intent.
 	if op != "" {
-		p.finish(ex, received, replied, status, reply, err)
+		p.finish(ex, received, replied, status, reply, err, false)
+	} else {
+		p.mu.Lock()
+		if p.events != nil {
+			p.other++
+		}
+		p.mu.Unlock()
 	}
 	if err != nil {
 		// A 5xx, which the target treats as "outcome unknown", as it would a dead fake.
@@ -122,6 +156,26 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	copyHeader(w.Header(), header)
 	w.WriteHeader(status)
 	_, _ = w.Write(reply) // a target that hung up is its own business
+}
+
+// transient is what a refused request is told: the same 503 both targets read as "ask again".
+const transient = `{"error":"transient"}`
+
+// refuse answers a request the limit turned away. It is recorded like any other hold request,
+// with the error code rate_limited, so the recording shows what the target was refused.
+func (p *Proxy) refuse(w http.ResponseWriter, ex exchange, op string, received time.Time) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusServiceUnavailable)
+	_, _ = io.WriteString(w, transient)
+	if op != "" {
+		p.finish(ex, received, time.Now(), http.StatusServiceUnavailable, []byte(transient), nil, true)
+		return
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.events != nil {
+		p.refused["other"]++
+	}
 }
 
 func (p *Proxy) forward(r *http.Request, body []byte) (int, http.Header, []byte, error) {
@@ -175,7 +229,7 @@ func (p *Proxy) begin(op string, body []byte) exchange {
 	return ex
 }
 
-func (p *Proxy) finish(ex exchange, received, replied time.Time, status int, reply []byte, forwardErr error) {
+func (p *Proxy) finish(ex exchange, received, replied time.Time, status int, reply []byte, forwardErr error, refused bool) {
 	var answer struct {
 		OK        *bool  `json:"ok"`
 		Intent    string `json:"paymentIntentId"`
@@ -185,6 +239,9 @@ func (p *Proxy) finish(ex exchange, received, replied time.Time, status int, rep
 	}
 	if forwardErr == nil {
 		_ = json.Unmarshal(reply, &answer) // unreadable: no answer, so ok stays nil
+	}
+	if refused {
+		answer.Error = "rate_limited" // the limit's own name for it, not the fake's
 	}
 	bidID, auctionID, intentID := ex.Metadata.BidID, ex.Metadata.AuctionID, ex.PaymentIntentID
 	if ex.op == "authorize" {
@@ -200,7 +257,11 @@ func (p *Proxy) finish(ex exchange, received, replied time.Time, status int, rep
 	if p.events == nil || auctionID != "" && auctionID != p.auctionID {
 		return
 	}
-	p.calls[ex.op]++
+	if refused {
+		p.refused[ex.op]++
+	} else {
+		p.calls[ex.op]++
+	}
 	answered := forwardErr == nil && status == http.StatusOK && answer.OK != nil
 	switch {
 	case !answered: // unknown outcome: the target has to ask again

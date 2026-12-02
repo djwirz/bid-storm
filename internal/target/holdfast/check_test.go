@@ -5,7 +5,9 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
+	"time"
 )
 
 const summary = `{"auctionId":"a1","quiet":true,"status":"closed","endsAt":"x","bidsAccepted":2,"lostRace":1,
@@ -30,7 +32,7 @@ func fakeNode(t *testing.T, body string) *Adapter {
 
 func TestCheckReportsAViolationAsAVerdict(t *testing.T) {
 	a := fakeNode(t, "cat > \"$out\" <<'END'\n"+summary+"\nEND\nexit 1")
-	c, err := a.Check(context.Background(), "a1", "http://127.0.0.1:4010")
+	c, err := a.Check(context.Background(), "a1", "http://127.0.0.1:4010", time.Minute)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -46,8 +48,20 @@ func TestNoVerdictIsAnError(t *testing.T) {
 		"wrong auction": {"cat > \"$out\" <<'END'\n" + summary + "\nEND", "another"},
 	} {
 		a := fakeNode(t, tc.body)
-		if c, err := a.Check(context.Background(), tc.auction, "http://127.0.0.1:4010"); err == nil {
+		if c, err := a.Check(context.Background(), tc.auction, "http://127.0.0.1:4010", time.Minute); err == nil {
 			t.Errorf("%s: got %+v", name, c)
 		}
+	}
+}
+
+func TestCheckPassesTheWaitOn(t *testing.T) {
+	args := filepath.Join(t.TempDir(), "args")
+	a := fakeNode(t, "echo \"$@\" >> "+args+"\ncat > \"$out\" <<'END'\n"+summary+"\nEND")
+	if _, err := a.Check(context.Background(), "a1", "http://127.0.0.1:4010", 10*time.Minute); err != nil {
+		t.Fatal(err)
+	}
+	got, err := os.ReadFile(args)
+	if err != nil || !strings.Contains(string(got), "--wait 600") {
+		t.Errorf("the checker was started with %q (%v)", got, err)
 	}
 }

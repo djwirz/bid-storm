@@ -7,6 +7,8 @@
 #   PIN_HOLDFAST_EX=<a full commit of holdfast-ex> \
 #   fnm exec --using=26 -- bash targets/compare/rehearse.sh holdfast|holdfast-ex
 #
+# LIMIT=25 adds the proxy's provider limit (ADR 0013); the default is none.
+#
 # Needs Docker, Node 26 and, for holdfast-ex, Elixir and OTP on PATH. Stop your own stack first.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
@@ -20,6 +22,7 @@ mkdir -p "$OUT/warmup"
 prepare "$TARGET"
 make build
 flags=(-target "$TARGET" -fake-env "$FAKE_ENV")
+[ -z "${LIMIT:-}" ] || flags+=(-provider-limit "$LIMIT")
 [ "$TARGET" = holdfast-ex ] && flags+=(-holdfast-ex "$EX_CLONE")
 
 start_stack "$TARGET" "$FAKE_ENV" true
@@ -27,7 +30,7 @@ start_stack "$TARGET" "$FAKE_ENV" true
 stop_stack
 
 start_stack "$TARGET" "$FAKE_ENV" true
-./bin/bidstorm "${flags[@]}" -out "$OUT" | grep -E "INVALID|recording:" || true
+./bin/bidstorm "${flags[@]}" -out "$OUT" | grep -E "HARNESS FAILURE|TARGET RESULT|provider limit|recording:" || true
 stop_stack
 rm -rf "$OUT/warmup"
 echo "rehearsal kept in $OUT; judge it with: make check RUN=<the folder under it>"

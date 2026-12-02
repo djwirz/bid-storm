@@ -200,3 +200,15 @@ def test_a_damaged_file_is_unreadable(tmp_path, damage):
     path.write_text(damage(path.read_text()))
     assert check(tmp_path) == 2
     assert not (tmp_path / "checks.json").exists()
+
+
+def test_an_invalid_run_says_whose_fault_it_is(tmp_path):
+    for harness, words in [(["generator fell behind"], "the harness failed"), ([], "not a harness failure")]:
+        run = synthetic()
+        run.manifest.update(valid=False, invalid_reasons=["x"], harness_failures=harness)
+        problems = failures(run, tmp_path)["usable"]
+        assert any(words in p for p in problems), problems
+    # A manifest from before the field existed is reported as it always was.
+    run = synthetic()
+    run.manifest.update(valid=False, invalid_reasons=["x"])
+    assert not any("harness" in p for p in failures(run, tmp_path)["usable"])
