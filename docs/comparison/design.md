@@ -11,7 +11,7 @@ Where a claim rests on a project's own description and I did not read the code t
 
 ## 1. Who decides a bid, and in what order
 
-| | Holdfast | holdfast-ex |
+| Aspect | Holdfast | holdfast-ex |
 |---|---|---|
 | Where the decision happens | The database. A bid is stored as `pending`, authorized, then recorded under a row lock on the auction that rechecks the price ([ADR 0002](https://github.com/djwirz/holdfast/blob/427109f8813b6f72a7bb0b8bd42b6033bf250756/docs/adr/0002-hold-then-commit-bid-flow.md)). | One supervised process per auction. A bid is a message, the authorization runs in a separate task, and its result comes back as a message ([ADR 0002](https://github.com/djwirz/holdfast-ex/blob/86713a82bae199a0c727b47ded34400aa0841386/docs/adr/0002-one-process-per-auction.md)). |
 | What orders bids | Commit order: the order in which row locks are won. | Mailbox order: the order authorization results arrive, in memory. |
@@ -26,7 +26,7 @@ Where a claim rests on a project's own description and I did not read the code t
 
 ## 2. Holds: who cancels the ones that should not exist
 
-| | Holdfast | holdfast-ex |
+| Aspect | Holdfast | holdfast-ex |
 |---|---|---|
 | One hold per | Bid (a PaymentIntent each, [ADR 0006](https://github.com/djwirz/holdfast/blob/427109f8813b6f72a7bb0b8bd42b6033bf250756/docs/adr/0006-one-paymentintent-per-bid-and-stripe-fake.md)). | Bid. |
 | How a stray hold is released | A cancel job is written to an outbox in the same transaction as the decision. Workers retry it. A reconciler, every few seconds, settles bids left `pending` and cancels holds of bids already resolved ([ADR 0003](https://github.com/djwirz/holdfast/blob/427109f8813b6f72a7bb0b8bd42b6033bf250756/docs/adr/0003-transactional-outbox-and-reconciler.md)). | No job list. HoldKeeper works out from the log which holds should exist, lists the provider's live holds, and cancels the difference, on an interval and when nudged ([ADR 0006](https://github.com/djwirz/holdfast-ex/blob/86713a82bae199a0c727b47ded34400aa0841386/docs/adr/0006-declarative-holds.md), [0017](https://github.com/djwirz/holdfast-ex/blob/86713a82bae199a0c727b47ded34400aa0841386/docs/adr/0017-hold-keeper-rules.md)). |
@@ -39,7 +39,7 @@ Where a claim rests on a project's own description and I did not read the code t
 
 ## 3. The provider's rate limit
 
-| | Holdfast | holdfast-ex |
+| Aspect | Holdfast | holdfast-ex |
 |---|---|---|
 | Pacing of calls | None before the call. | A gate on every network call: a token bucket, an in-flight cap, and a reserve of the budget for cancels, captures and hold lists, so bids cannot starve them ([ADR 0008](https://github.com/djwirz/holdfast-ex/blob/86713a82bae199a0c727b47ded34400aa0841386/docs/adr/0008-stripe-gate.md)). |
 | On a `429` | The real adapter reads it as "outcome unknown" and tries the same key again later (`classify` in [`server/src/payments/stripe.ts`](https://github.com/djwirz/holdfast/blob/427109f8813b6f72a7bb0b8bd42b6033bf250756/server/src/payments/stripe.ts)). | The gate slows down, per its ADR. |
