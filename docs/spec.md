@@ -50,7 +50,7 @@ Each ends before the next starts.
 | 3a | Comparison: the design page | How Holdfast and holdfast-ex differ by design, each claim cited at a named commit, with what a fair test needs and what can't be tested (ADR 0014). Built: `docs/comparison/design.md`, shown at `comparison.html` |
 | 3b | Comparison: a holdfast-ex target | One command storms one instance of either system with fresh state; a rehearsal of each settles. Built: `-target holdfast-ex`, `internal/target/holdfastex`, `targets/compare/` |
 | 3c | Comparison: the limit and a harness that can tell | ADR 0013's limit works and is tested; harness failures are told apart from target results. Built: `-provider-limit`, `-check-wait`, `harness_failures` and exit code 4 |
-| 3d | Comparison: the run sheet | Commits, machine, versions and order named and merged before any run. Built in two PRs: the runner (`targets/compare/run-matrix.sh`, `-schedule-out`, `comparison.json` per run), then the sheet, which names the runner's merge commit |
+| 3d | Comparison: the run sheet | Commits, machine, versions and order named and merged before any run. Built in two PRs: the runner (`targets/compare/run-matrix.sh`, `-schedule-out`, `comparison.json` per run), then the sheet, `docs/comparison/run-sheet.md`, which names the runner's merge commit |
 | 3e | Comparison: the runs | Twelve published recordings and a measured section with spread in words |
 
 Version one ends at 2d. 2a is a fair stopping point. 2d is built: sixty storms, a page at `sweeps.html`, and per-run summaries as its data and the runs themselves published packed (ADR 0011). The comparison, 3a to 3e, is the last stage, as lightened by [ADR 0014](adr/0014-lighter-comparison.md); 3a is its fair stopping point.
