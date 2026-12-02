@@ -8,7 +8,7 @@ The question the data should answer on sight: many bids land at once, they get o
 
 One recorded storm on one laptop, against a local Holdfast and its payment fake. Dig into it at [bid-storm.pages.dev](https://bid-storm.pages.dev), or read the [case study](docs/case-study.md).
 
-**Status:** version one (slices 1a to 2d). A storm against a local Holdfast is recorded end to end, converted, checked, and shown on a static page built from one published recording. CI tests it all and deploys the page from `main`. The page includes where each bid's time went, and the recording proxy's cost has been [measured](docs/proxy-cost.md). Each injected fault has a story there, with a ledger of the holds. A second page shows [sweeps](https://bid-storm.pages.dev/sweeps.html) over request rate, hold delay and decline rate. A third page, [how Holdfast and holdfast-ex differ by design](https://bid-storm.pages.dev/comparison.html), is the first part of the last stage; nothing in it is measured. Design: [docs/spec.md](docs/spec.md) and [docs/adr/](docs/adr/). Synthetic users and auctions only, against local deployments.
+**Status:** version one (slices 1a to 2d). A storm against a local Holdfast is recorded end to end, converted, checked, and shown on a static page built from one published recording. CI tests it all and deploys the page from `main`. The page includes where each bid's time went, and the recording proxy's cost has been [measured](docs/proxy-cost.md). Each injected fault has a story there, with a ledger of the holds. A second page shows [sweeps](https://bid-storm.pages.dev/sweeps.html) over request rate, hold delay and decline rate. A third page, [Holdfast and holdfast-ex](https://bid-storm.pages.dev/comparison.html), sets out how the two differ by design and reports a comparison run on one laptop as it ran: seven recordings, six usable, five of the twelve planned slots empty, and no winner claimed ([results](docs/comparison/results.md), [ADR 0015](docs/adr/0015-report-the-comparison-as-run.md)). It is a resting place: version one and the comparison are done, and the results page lists what a follow-up would need. Design: [docs/spec.md](docs/spec.md) and [docs/adr/](docs/adr/). Synthetic users and auctions only, against local deployments.
 
 ## Run a storm
 
@@ -91,3 +91,7 @@ The page's written finding (`site/sweeps.html`) is held to the summary by tests,
 ## Tests
 
 `make test` and `make lint` cover the Go, the Python and the TypeScript. CI also scans for secrets and runs a small storm against a pinned Holdfast, checks it, then breaks a copy and requires the check to fail.
+
+## Licence
+
+[MIT](LICENSE).

@@ -4,8 +4,8 @@ Holdfast (TypeScript, Postgres, Redis) and holdfast-ex (Elixir/OTP, Postgres) ar
 
 It is a reading of the two projects' own documents and code, not a review of either. Links are pinned to the commits that were read:
 
-- **Holdfast** [`427109f`](https://github.com/djwirz/holdfast/tree/427109f8813b6f72a7bb0b8bd42b6033bf250756), the commit holdfast-ex pins for the contract and the comparison's method fixes ([ADR 0012](adr/0012-comparison-method.md)).
-- **holdfast-ex** [`86713a8`](https://github.com/djwirz/holdfast-ex/tree/86713a82bae199a0c727b47ded34400aa0841386), its default branch on 2026-12-01. The commit the runs use is fixed later, in the run sheet, and this page is re-read against it if it differs ([ADR 0014](adr/0014-lighter-comparison.md)).
+- **Holdfast** [`427109f`](https://github.com/djwirz/holdfast/tree/427109f8813b6f72a7bb0b8bd42b6033bf250756), the commit holdfast-ex pins for the contract and the comparison's method fixes ([ADR 0012](../adr/0012-comparison-method.md)).
+- **holdfast-ex** [`86713a8`](https://github.com/djwirz/holdfast-ex/tree/86713a82bae199a0c727b47ded34400aa0841386), its default branch on 2026-12-01. The commit the runs use is fixed later, in the run sheet, and this page is re-read against it if it differs ([ADR 0014](../adr/0014-lighter-comparison.md)).
 
 Where a claim rests on a project's own description and I did not read the code that does it, the text says "per its ADR" or "per its spec".
 
@@ -47,7 +47,7 @@ Where a claim rests on a project's own description and I did not read the code t
 
 This is the clearest difference by design, and it is known before any run: one paces, the other doesn't.
 
-**What a fair test needs:** a provider that takes only so many calls a second and refuses the rest, and both systems started with their committed settings. Stripe refuses with `429`, but neither system's adapter for the shared fake handles that ([ADR 0013](adr/0013-rate-limit-in-the-proxy.md)), so bid-storm's proxy refuses with `503`, which both read as "ask again".
+**What a fair test needs:** a provider that takes only so many calls a second and refuses the rest, and both systems started with their committed settings. Stripe refuses with `429`, but neither system's adapter for the shared fake handles that ([ADR 0013](../adr/0013-rate-limit-in-the-proxy.md)), so bid-storm's proxy refuses with `503`, which both read as "ask again".
 
 **What it can't show:** how either reacts to Stripe's real `429`. holdfast-ex's slowing on it is never triggered by a `503`. What can be seen is how each behaves when many of its provider calls fail, and whether pacing in advance helps.
 
@@ -58,7 +58,7 @@ The two projects' own failure tables ([Holdfast spec §7](https://github.com/djw
 | Failure | Holdfast | holdfast-ex | Does the fake cause it? |
 |---|---|---|---|
 | Card declined | Bid `rejected`. | `bid_rejected`. | Yes, about 3% ([`fake.env`](../targets/holdfast/fake.env)). |
-| Slow authorize | The caller gets `202` and polls. Answered `pending` after 8 s (per [ADR 0012](adr/0012-comparison-method.md)). | The same, after 2 s. | Yes, 150 to 500 ms. |
+| Slow authorize | The caller gets `202` and polls. Answered `pending` after 8 s (per [ADR 0012](../adr/0012-comparison-method.md)). | The same, after 2 s. | Yes, 150 to 500 ms. |
 | Authorize happened, answer lost | `pending`. The reconciler replays the key. | `pending`. The task retries the same key. | Yes, about 3%. |
 | Provider server error | Outcome unknown, retried by key. | Retried by key through the gate. | Yes, every 25th authorization. |
 | A cancel fails | Retried with backoff, at most ten times. A row that runs out stops and is visible in metrics ([`outbox/worker.ts`](https://github.com/djwirz/holdfast/blob/427109f8813b6f72a7bb0b8bd42b6033bf250756/server/src/outbox/worker.ts)). | HoldKeeper tries again on its next pass, with growing waits up to five minutes, and never gives up ([ADR 0017](https://github.com/djwirz/holdfast-ex/blob/86713a82bae199a0c727b47ded34400aa0841386/docs/adr/0017-hold-keeper-rules.md)). | Yes, about 10% of cancels. |
@@ -72,7 +72,7 @@ The two projects' own failure tables ([Holdfast spec §7](https://github.com/djw
 ## 5. What a fair test needs, and what this one will not do
 
 **It needs:**
-- Both systems at pinned commits with committed defaults, and nothing tuned once a run starts. Choices are fixed in a run sheet before the first run ([ADR 0012](adr/0012-comparison-method.md), [0014](adr/0014-lighter-comparison.md)).
+- Both systems at pinned commits with committed defaults, and nothing tuned once a run starts. Choices are fixed in a run sheet before the first run ([ADR 0012](../adr/0012-comparison-method.md), [0014](../adr/0014-lighter-comparison.md)).
 - One machine, one system running at a time, fresh state before each run.
 - Load that follows a seeded schedule whether or not replies have come back, so slow answers cannot slow the test.
 - The same outside checks for both, with each system's own checker reported beside them.
