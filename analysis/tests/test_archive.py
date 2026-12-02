@@ -65,3 +65,60 @@ def test_a_refusal_by_the_limit_and_its_manifest_fields_are_packed(tmp_path):
     }
     (folder / "manifest.json").write_text(json.dumps(manifest))
     pack(tmp_path / "runs", tmp_path / "a.tar.xz")
+
+
+def comparison(**changes):
+    document = {
+        "system": "holdfast-ex",
+        "condition": "limited",
+        "round": 1,
+        "seed": 1,
+        "commits": {"bidstorm_commit": "a" * 40, "holdfast_commit": "b" * 40, "holdfast_ex_commit": "c" * 40},
+        "tools": ["machine MacBookPro15,4, Intel(R) Core(TM) i5-8257U CPU @ 1.40GHz", "node v26.13.1"],
+        "environment": [
+            "BID_RATE_LIMIT=100000",
+            "OTEL_EXPORTER_OTLP_ENDPOINT=",
+            "DATABASE_URL=ecto://postgres:postgres@localhost:5434/holdfast_ex_dev",
+            "NODE_COUNT=1",
+        ],
+    }
+    return {**document, **changes}
+
+
+def test_what_a_comparison_run_was_made_with_is_packed(tmp_path):
+    folder = recording(tmp_path)
+    (folder / "comparison.json").write_text(json.dumps(comparison()))
+    pack(tmp_path / "runs", tmp_path / "a.tar.xz")
+    with tarfile.open(tmp_path / "a.tar.xz") as archive:
+        assert any(m.name.endswith("/comparison.json") for m in archive.getmembers())
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"environment": ["STRIPE_SECRET_KEY=" + "sk_" + "test_abc"]},  # a variable nobody listed
+        {"environment": ["DATABASE_URL=postgres://admin:hunter2@db.example.com/x"]},  # another database
+        {"system": "somebody-else"},
+        {"tools": ["note remember to rotate Bearer abc.def"]},
+    ],
+)
+def test_a_comparison_file_with_anything_else_is_not_packed(tmp_path, change):
+    folder = recording(tmp_path)
+    (folder / "comparison.json").write_text(json.dumps(comparison(**change)))
+    with pytest.raises(Unreadable):
+        pack(tmp_path / "runs", tmp_path / "a.tar.xz")
+
+
+@pytest.mark.parametrize(
+    "key", [f"cancel:pi_fake_{'a1' * 16}:pQ6GyX5l9h5Qfigl", f"capture:pi_fake_{'0f' * 16}:QhRrdlRQuMrebJi"]
+)
+def test_the_keys_holdfast_ex_sends_are_packed(tmp_path, key):
+    recording(tmp_path, idempotency_key=key)
+    pack(tmp_path / "runs", tmp_path / "a.tar.xz")
+
+
+def test_a_holdfast_ex_manifest_is_packed(tmp_path):
+    folder = recording(tmp_path)
+    manifest = {"schema_version": 2, "target": {"auction_id": AUCTION, "name": "holdfast-ex"}}
+    (folder / "manifest.json").write_text(json.dumps(manifest))
+    pack(tmp_path / "runs", tmp_path / "a.tar.xz")

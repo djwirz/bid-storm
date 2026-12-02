@@ -39,6 +39,8 @@ The last stage compares Holdfast with holdfast-ex ([ADR 0014](docs/adr/0014-ligh
 PIN_HOLDFAST=$(git -C ~/projects/holdfast rev-parse HEAD) PIN_HOLDFAST_EX=<a full commit> fnm exec --using=26 -- bash targets/compare/rehearse.sh holdfast-ex
 ```
 
+`targets/compare/run-matrix.sh` is the comparison itself (slice 3d): twelve runs, three rounds of the four combinations of system and condition, each round in an order shuffled by its number (`--print-order` prints it). It refuses to start unless the laptop is on mains power and bid-storm and both targets are clean at the commits you name, waits for a quiet machine, and repeats only a harness failure, once. `DRY=1` runs the guards without a storm. It is not run until the run sheet is merged (slice 3d-2).
+
 ## Check a recording
 
 Needs [uv](https://docs.astral.sh/uv/), which fetches Python and DuckDB.

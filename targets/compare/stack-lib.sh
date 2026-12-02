@@ -72,8 +72,40 @@ stop_stack() {
 }
 trap stop_stack EXIT
 
-start_stack() { # target fake-env-file proxy(true|false)
-  local target=$1 file=$2 proxy=$3
+# The variables each system is started with, one NAME=value a line, so that what is set and what
+# is recorded (comparison.json, the run sheet) are the same list. No secrets: Holdfast's session
+# secret is a placeholder it needs to start and is left out.
+# CONDITION is open or limited (ADR 0012): open opens holdfast-ex's gate wide, limited leaves its
+# committed defaults. Holdfast has nothing to set in either.
+target_env() { # target condition
+  local target=$1 condition=${2:-open}
+  echo "BID_RATE_LIMIT=100000"
+  echo "AUTH_RATE_LIMIT=100000"
+  echo "PORT=3000"
+  echo "OTEL_EXPORTER_OTLP_ENDPOINT="
+  echo "FAKE_PAYMENTS_URL=http://127.0.0.1:4011"
+  if [ "$target" = holdfast ]; then
+    echo "NODE_ENV=development"
+    echo "DEV_SIGN_IN=1"
+    echo "DATABASE_URL=$HOLDFAST_DB"
+    echo "REDIS_URL=redis://localhost:6379"
+    echo "APP_ORIGIN=http://localhost:3000"
+  else
+    echo "DATABASE_URL=$EX_DB"
+    echo "APP_ORIGIN=http://localhost:3000"
+    echo "NODE_COUNT=1"
+    if [ "$condition" = open ]; then
+      echo "STRIPE_ACCOUNT_RATE=500"
+      echo "STRIPE_BURST=100"
+      echo "STRIPE_MAX_IN_FLIGHT=100"
+      echo "STRIPE_RESERVE_TOKENS=20"
+      echo "STRIPE_RESERVE_IN_FLIGHT=20"
+    fi
+  fi
+}
+
+start_stack() { # target fake-env-file proxy(true|false) [condition]
+  local target=$1 file=$2 proxy=$3 condition=${4:-open}
   require_free_ports
   reset_state "$target"
   (
@@ -82,20 +114,16 @@ start_stack() { # target fake-env-file proxy(true|false)
     set +a
     # Unset, not empty: Holdfast reads an empty value as "no shared fake".
     if [ "$proxy" = true ]; then export FAKE_PAYMENTS_URL=http://127.0.0.1:4011; else unset FAKE_PAYMENTS_URL; fi
-    unset STRIPE_SECRET_KEY STRIPE_PUBLISHABLE_KEY STRIPE_WEBHOOK_SECRET
-    export BID_RATE_LIMIT=100000 AUTH_RATE_LIMIT=100000
+    # Nothing the caller has set may reach either system, and no key for Stripe.
+    unset STRIPE_SECRET_KEY STRIPE_PUBLISHABLE_KEY STRIPE_WEBHOOK_SECRET \
+      STRIPE_ACCOUNT_RATE STRIPE_BURST STRIPE_MAX_IN_FLIGHT STRIPE_RESERVE_TOKENS STRIPE_RESERVE_IN_FLIGHT NODE_COUNT
+    while IFS== read -r name value; do export "$name=$value"; done < <(target_env "$target" "$condition")
     # The fake first, the same one for both.
     (cd "$HOLDFAST_DIR/server" && FAKE_PORT=4010 exec node src/payments/fake-server.ts) &
     if [ "$target" = holdfast ]; then
-      export NODE_ENV=development DEV_SIGN_IN=1 PORT=3000 DATABASE_URL="$HOLDFAST_DB" \
-        REDIS_URL=redis://localhost:6379 APP_ORIGIN=http://localhost:3000 \
-        SESSION_SECRET=load-only-not-a-secret-00000000000000
+      export SESSION_SECRET=load-only-not-a-secret-00000000000000
       cd "$HOLDFAST_DIR/server" && node --import ./src/telemetry.ts src/main.ts &
     else
-      # The gate opened wide for the open condition (ADR 0012), on one node (ADR 0014).
-      export PORT=3000 DATABASE_URL="$EX_DB" APP_ORIGIN=http://localhost:3000 NODE_COUNT=1 \
-        STRIPE_ACCOUNT_RATE=500 STRIPE_BURST=100 STRIPE_MAX_IN_FLIGHT=100 \
-        STRIPE_RESERVE_TOKENS=20 STRIPE_RESERVE_IN_FLIGHT=20
       cd "$EX_CLONE" && mix run --no-halt &
     fi
     wait

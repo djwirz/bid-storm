@@ -1,11 +1,14 @@
 package main
 
 import (
+	"context"
 	"maps"
 	"os"
 	"path/filepath"
 	"testing"
 	"time"
+
+	"github.com/djwirz/bid-storm/internal/schedule"
 )
 
 func TestReadFakeEnvKeepsOnlyFakeSettings(t *testing.T) {
@@ -54,5 +57,28 @@ func TestProviderLimitAndCheckWaitFlags(t *testing.T) {
 	}
 	if o, err := parse(nil); err != nil || o.providerRate != 0 || o.checkWait != 60*time.Second {
 		t.Errorf("defaults changed: %+v %v", o, err)
+	}
+}
+
+func TestScheduleOutWritesTheScheduleAndStormsNothing(t *testing.T) {
+	dir := t.TempDir()
+	a, b := filepath.Join(dir, "a.json"), filepath.Join(dir, "b.json")
+	// No target is running, so anything beyond writing the file would fail.
+	for _, path := range []string{a, b} {
+		if err := run(context.Background(), []string{"-schedule-out", path, "-seed", "3", "-rate", "50"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	first, _ := os.ReadFile(a)
+	second, _ := os.ReadFile(b)
+	if len(first) == 0 || string(first) != string(second) {
+		t.Fatal("the same seed must write the same file")
+	}
+	plan, err := schedule.Load(a)
+	if err != nil || plan.Params.Seed != 3 || len(plan.Entries) < 300 {
+		t.Fatalf("%v %+v", err, plan.Params)
+	}
+	if err := run(context.Background(), []string{"-schedule-out", a, "-schedule", b}); err == nil {
+		t.Fatal("-schedule-out with -schedule was accepted")
 	}
 }
