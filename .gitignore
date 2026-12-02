@@ -23,3 +23,4 @@ site/playwright-report/
 /runs/*
 !/runs/curated/
 /site/comparison.html
+/targets/compare/work/

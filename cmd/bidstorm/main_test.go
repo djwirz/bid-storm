@@ -20,3 +20,18 @@ func TestReadFakeEnvKeepsOnlyFakeSettings(t *testing.T) {
 		t.Fatalf("got %v", got)
 	}
 }
+
+func TestTargetChoice(t *testing.T) {
+	t.Setenv("DATABASE_URL", "")
+	o, err := parse(nil)
+	if err != nil || o.target != "holdfast" || o.database != localDatabase {
+		t.Fatalf("default: %+v %v", o, err)
+	}
+	o, err = parse([]string{"-target", "holdfast-ex"})
+	if err != nil || o.target != "holdfast-ex" || o.database != localDatabaseEx {
+		t.Fatalf("holdfast-ex: %+v %v", o, err)
+	}
+	if _, err := parse([]string{"-target", "stripe"}); err == nil {
+		t.Fatal("an unknown target was accepted")
+	}
+}
