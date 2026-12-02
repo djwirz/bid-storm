@@ -5,7 +5,9 @@ import { marked } from 'marked';
 
 const SOURCE = 'https://github.com/djwirz/bid-storm/blob/main/docs/comparison/design.md';
 const read = (name: string) => readFileSync(new URL(`../../docs/comparison/${name}`, import.meta.url), 'utf8');
-const markdown = `${read('design.md')}\n\n---\n\n${read('results.md')}`;
+// One page has one h1: the results' headings go down a level. The line between the two says which part was measured.
+const results = read('results.md').replace(/^(#+) /gm, '$1# ');
+const markdown = `${read('design.md')}\n\n---\n\n*Everything above was written before any run and measured nothing. What follows was measured.*\n\n${results}`;
 
 // Links in the document are relative to docs/comparison/, which the page can't serve. Send them to the repository.
 marked.use({
