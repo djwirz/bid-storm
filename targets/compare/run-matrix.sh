@@ -16,6 +16,7 @@
 # does, that run counts as a harness failure. Only a harness failure (exit 4) is repeated: once,
 # with the same seed, at the end of its round. A second failure leaves the slot empty and the
 # summary says so. A target's own failure (exit 3) is a result and is never repeated.
+# LOAD_MAX and LOAD_WAIT_S exist for trials on a busy machine; the sheet names the real values.
 # All three waits are ten minutes, so "unsettled" means it did not settle in ten minutes.
 # Nothing is tuned between runs: this script has no knob that changes a system.
 set -euo pipefail
@@ -24,7 +25,7 @@ cd "$(dirname "$0")/../.."
 RATE=50
 ROUNDS="${ROUNDS:-3}"
 LIMIT=25
-LOAD_MAX=1.0
+LOAD_MAX="${LOAD_MAX:-1.0}"
 LOAD_WAIT_S="${LOAD_WAIT_S:-600}"
 COMBOS=("holdfast open" "holdfast limited" "holdfast-ex open" "holdfast-ex limited")
 
