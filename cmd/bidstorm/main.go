@@ -30,10 +30,14 @@ import (
 	"github.com/djwirz/bid-storm/internal/stream"
 	"github.com/djwirz/bid-storm/internal/target"
 	"github.com/djwirz/bid-storm/internal/target/holdfast"
+	"github.com/djwirz/bid-storm/internal/target/holdfastex"
 )
 
-// The local placeholder from Holdfast's docker-compose.yml.
-const localDatabase = "postgres://holdfast:holdfast@localhost:5432/holdfast"
+// The local placeholders from each target's own compose file and dev configuration.
+const (
+	localDatabase   = "postgres://holdfast:holdfast@localhost:5432/holdfast"
+	localDatabaseEx = "ecto://postgres:postgres@localhost:5434/holdfast_ex_dev"
+)
 
 // errNotUsable means the run happened and was saved, but shouldn't be used as it is.
 var errNotUsable = errors.New("the recording is kept, but the run is not usable")
@@ -54,8 +58,8 @@ func main() {
 }
 
 type options struct {
-	url, origin, checkout, node, database, fakeEnv, out, scheduleFile string
-	proxyListen, fakeURL                                              string
+	target, url, origin, checkout, checkoutEx, node, mix, database, fakeEnv, out, scheduleFile string
+	proxyListen, fakeURL                                                                       string
 
 	proxy        bool
 	subscribers  int
@@ -82,11 +86,14 @@ func parse(args []string) (options, error) {
 	home, _ := os.UserHomeDir()
 	var o options
 	f := flag.NewFlagSet("bidstorm", flag.ContinueOnError)
+	f.StringVar(&o.target, "target", "holdfast", "which system to storm: holdfast or holdfast-ex")
 	f.StringVar(&o.url, "url", "http://localhost:3000", "target base URL (this machine only)")
 	f.StringVar(&o.origin, "origin", "", "Origin header, the target's APP_ORIGIN (default: -url)")
 	f.StringVar(&o.checkout, "holdfast", env("HOLDFAST_DIR", filepath.Join(home, "projects", "holdfast")), "Holdfast checkout, for creating the auction (env HOLDFAST_DIR)")
 	f.StringVar(&o.node, "node", env("NODE", "node"), "Node 26 binary (env NODE)")
-	f.StringVar(&o.database, "database", "", "Holdfast's database, this machine only (default: env DATABASE_URL, else Holdfast's docker compose one)")
+	f.StringVar(&o.checkoutEx, "holdfast-ex", env("HOLDFAST_EX_DIR", filepath.Join(home, "projects", "holdfast-ex")), "holdfast-ex checkout, with -target holdfast-ex (env HOLDFAST_EX_DIR)")
+	f.StringVar(&o.mix, "mix", env("MIX", "mix"), "the mix binary, with -target holdfast-ex (env MIX)")
+	f.StringVar(&o.database, "database", "", "the target's database, this machine only (default: env DATABASE_URL, else the target's local one)")
 	f.StringVar(&o.fakeEnv, "fake-env", "targets/holdfast/fake.env", "the fake's declared settings, recorded in the manifest")
 	f.StringVar(&o.out, "out", "runs", "directory for recordings")
 	f.StringVar(&o.scheduleFile, "schedule", "", "send a saved schedule.json again (ignores the five flags that shape one)")
@@ -115,8 +122,15 @@ func parse(args []string) (options, error) {
 		return o, fmt.Errorf("unexpected argument %q", f.Arg(0))
 	}
 	// Not a flag default: -h prints those, and this holds a password.
+	if o.target != "holdfast" && o.target != "holdfast-ex" {
+		return o, fmt.Errorf("-target is holdfast or holdfast-ex, not %q", o.target)
+	}
 	if o.database == "" {
-		o.database = env("DATABASE_URL", localDatabase)
+		fallback := localDatabase
+		if o.target == "holdfast-ex" {
+			fallback = localDatabaseEx
+		}
+		o.database = env("DATABASE_URL", fallback)
 	}
 	if o.origin == "" {
 		o.origin = strings.TrimRight(o.url, "/")
@@ -132,6 +146,15 @@ func parse(args []string) (options, error) {
 	}
 	o.params.DurationUS = o.duration.Microseconds()
 	return o, nil
+}
+
+// newAdapter returns the one named by -target. Both satisfy target.Adapter, so the rest of the
+// run doesn't know which it has.
+func newAdapter(hc *http.Client, o options) (target.Adapter, error) {
+	if o.target == "holdfast-ex" {
+		return holdfastex.New(hc, o.url, o.checkoutEx, o.mix, o.database)
+	}
+	return holdfast.New(hc, o.url, o.checkout, o.node, o.database)
 }
 
 func run(ctx context.Context, args []string) error {
@@ -160,7 +183,7 @@ func run(ctx context.Context, args []string) error {
 	}
 
 	hc := contract.NewHTTPClient(o.requestsTimeout)
-	adapter, err := holdfast.New(hc, o.url, o.checkout, o.node, o.database)
+	adapter, err := newAdapter(hc, o)
 	if err != nil {
 		return err
 	}

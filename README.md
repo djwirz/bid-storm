@@ -32,6 +32,13 @@ The recording lands in `runs/<time>-s<seed>/`: `manifest.json`, `schedule.json` 
 
 After the last bid it waits for the target to announce the close and to release or capture every hold. The command exits non-zero, keeping the recording, if the generator fell behind its schedule, the run stopped early, no bid was accepted or an accepted bid is missing a stage. To run without the proxy (to measure its cost), start the stack without `FAKE_PAYMENTS_URL` and pass `-proxy=false`. It refuses a target or database that isn't on this machine, and a Holdfast that is wired to Stripe.
 
+## Rehearse the comparison
+The last stage compares Holdfast with holdfast-ex ([ADR 0014](docs/adr/0014-lighter-comparison.md)). `targets/compare/rehearse.sh` starts one instance of either system on a fresh database with the shared Stripe fake, throws away a warm-up storm, and records one storm. A rehearsal only shows that the harness works: its numbers are not kept. Each system must be at a full commit you name, and holdfast-ex is built in a clone under `targets/compare/work/`, so its checkout is never written to. Needs Docker, Node 26 and, for holdfast-ex, Elixir and OTP at the versions in its `.tool-versions`:
+
+```bash
+PIN_HOLDFAST=$(git -C ~/projects/holdfast rev-parse HEAD) PIN_HOLDFAST_EX=<a full commit> fnm exec --using=26 -- bash targets/compare/rehearse.sh holdfast-ex
+```
+
 ## Check a recording
 
 Needs [uv](https://docs.astral.sh/uv/), which fetches Python and DuckDB.

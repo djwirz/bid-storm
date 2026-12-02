@@ -22,3 +22,4 @@ site/playwright-report/
 # Recordings: only curated ones are committed
 /runs/*
 !/runs/curated/
+/targets/compare/work/
