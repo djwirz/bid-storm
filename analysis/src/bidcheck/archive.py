@@ -21,7 +21,15 @@ from .convert import Unreadable
 from .cost import measure, report
 from .sweep import summarize
 
-FILES = ("manifest.json", "schedule.json", "events.jsonl", "audit.json", "check.json", "sweep.json")
+FILES = (
+    "manifest.json",
+    "schedule.json",
+    "events.jsonl",
+    "audit.json",
+    "check.json",
+    "sweep.json",
+    "comparison.json",
+)
 
 # Recordings never hold secrets because only named fields are written (ADR 0007). Packed files
 # are opaque to the secret scanner, so before packing and again in CI every piece of text is
@@ -30,6 +38,16 @@ UUID = r"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}"
 WORD = r"[a-z_.]{1,32}"
 NUMBER = r"\d+(\.\d+)?(-\d+(\.\d+)?)?"
 SENTENCE = r"[A-Za-z0-9 _.,:;'()?-]{0,200}"
+# Local placeholders from the targets' compose files appear here and are not secrets.
+ENVIRONMENT = (
+    r"(BID_RATE_LIMIT|AUTH_RATE_LIMIT|PORT|NODE_COUNT|NODE_ENV|DEV_SIGN_IN|STRIPE_ACCOUNT_RATE|STRIPE_BURST"
+    r"|STRIPE_MAX_IN_FLIGHT|STRIPE_RESERVE_TOKENS|STRIPE_RESERVE_IN_FLIGHT)=[0-9A-Za-z_]{0,16}"
+    r"|OTEL_EXPORTER_OTLP_ENDPOINT="
+    r"|(FAKE_PAYMENTS_URL|APP_ORIGIN)=http://(localhost|127\.0\.0\.1):\d+"
+    r"|REDIS_URL=redis://localhost:6379"
+    r"|DATABASE_URL=(postgres://holdfast:holdfast@localhost:5432/holdfast"
+    r"|ecto://postgres:postgres@localhost:5434/holdfast_ex_dev)"
+)
 COMMIT = r"[0-9a-f]{40}|unknown"
 SHAPES = {
     "auction_id": UUID,
@@ -52,6 +70,15 @@ SHAPES = {
     "invalid_reasons": SENTENCE,
     "harness_failures": SENTENCE,
     "drain_waiting": SENTENCE,
+    # comparison.json (slice 3d): what a comparison run was made with. The environment list is
+    # checked name by name, so no variable that isn't listed here can be packed.
+    "system": r"holdfast(-ex)?",
+    "condition": r"open|limited",
+    "bidstorm_commit": COMMIT,
+    "holdfast_commit": COMMIT,
+    "holdfast_ex_commit": COMMIT,
+    "tools": r"(machine|macos|node|go|docker|elixir|otp) [A-Za-z0-9 ,._()@+-]{1,80}",
+    "environment": ENVIRONMENT,
     "message": SENTENCE,
     **dict.fromkeys(
         [

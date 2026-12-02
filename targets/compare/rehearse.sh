@@ -7,7 +7,8 @@
 #   PIN_HOLDFAST_EX=<a full commit of holdfast-ex> \
 #   fnm exec --using=26 -- bash targets/compare/rehearse.sh holdfast|holdfast-ex
 #
-# LIMIT=25 adds the proxy's provider limit (ADR 0013); the default is none.
+# CONDITION=limited uses holdfast-ex's committed gate defaults and the proxy's limit of 25 a second.
+# LIMIT=n sets the proxy's provider limit (ADR 0013); the default is none.
 #
 # Needs Docker, Node 26 and, for holdfast-ex, Elixir and OTP on PATH. Stop your own stack first.
 set -euo pipefail
@@ -22,14 +23,18 @@ mkdir -p "$OUT/warmup"
 prepare "$TARGET"
 make build
 flags=(-target "$TARGET" -fake-env "$FAKE_ENV")
+CONDITION="${CONDITION:-open}"
+# The limited condition is ADR 0013's 25 a second; LIMIT overrides it.
+[ "$CONDITION" != limited ] || LIMIT="${LIMIT:-25}"
 [ -z "${LIMIT:-}" ] || flags+=(-provider-limit "$LIMIT")
-[ "$TARGET" = holdfast-ex ] && flags+=(-holdfast-ex "$EX_CLONE")
+EX_CLONE_FLAG=()
+[ "$TARGET" != holdfast-ex ] || { flags+=(-holdfast-ex "$EX_CLONE"); EX_CLONE_FLAG=(-holdfast-ex "$EX_CLONE"); }
 
-start_stack "$TARGET" "$FAKE_ENV" true
-./bin/bidstorm "${flags[@]}" -duration 3s -auction 2s -out "$OUT/warmup" >/dev/null 2>&1 || true
+start_stack "$TARGET" "$FAKE_ENV" true open
+./bin/bidstorm -target "$TARGET" -fake-env "$FAKE_ENV" ${EX_CLONE_FLAG[@]+"${EX_CLONE_FLAG[@]}"} -duration 3s -auction 2s -out "$OUT/warmup" >/dev/null 2>&1 || true
 stop_stack
 
-start_stack "$TARGET" "$FAKE_ENV" true
+start_stack "$TARGET" "$FAKE_ENV" true "$CONDITION"
 ./bin/bidstorm "${flags[@]}" -out "$OUT" | grep -E "HARNESS FAILURE|TARGET RESULT|provider limit|recording:" || true
 stop_stack
 rm -rf "$OUT/warmup"

@@ -65,8 +65,8 @@ func main() {
 }
 
 type options struct {
-	target, url, origin, checkout, checkoutEx, node, mix, database, fakeEnv, out, scheduleFile string
-	proxyListen, fakeURL                                                                       string
+	target, url, origin, checkout, checkoutEx, node, mix, database, fakeEnv, out, scheduleFile, scheduleOut string
+	proxyListen, fakeURL                                                                                    string
 
 	proxy        bool
 	subscribers  int
@@ -106,6 +106,7 @@ func parse(args []string) (options, error) {
 	f.StringVar(&o.fakeEnv, "fake-env", "targets/holdfast/fake.env", "the fake's declared settings, recorded in the manifest")
 	f.StringVar(&o.out, "out", "runs", "directory for recordings")
 	f.StringVar(&o.scheduleFile, "schedule", "", "send a saved schedule.json again (ignores the five flags that shape one)")
+	f.StringVar(&o.scheduleOut, "schedule-out", "", "write the schedule to this file and exit, storming nothing (to send one file to several targets with -schedule)")
 	f.Uint64Var(&o.params.Seed, "seed", 1, "schedule seed")
 	f.Float64Var(&o.params.Rate, "rate", 50, "mean bids per second")
 	f.DurationVar(&o.duration, "duration", 10*time.Second, "how long bids are sent")
@@ -190,6 +191,16 @@ func run(ctx context.Context, args []string) error {
 	}
 	if len(plan.Entries) == 0 {
 		return errors.New("the schedule has no sends; raise -rate or -duration")
+	}
+	if o.scheduleOut != "" {
+		if o.scheduleFile != "" {
+			return errors.New("-schedule-out writes a schedule it generates; it doesn't take -schedule")
+		}
+		if err := plan.Save(o.scheduleOut); err != nil {
+			return err
+		}
+		fmt.Printf("schedule: %s (%d sends, seed %d)\n", o.scheduleOut, len(plan.Entries), plan.Params.Seed)
+		return nil
 	}
 	fake, err := readFakeEnv(o.fakeEnv)
 	if err != nil {
