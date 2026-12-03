@@ -7,7 +7,7 @@ test('the comparison page loads from the front page, links out only to pinned co
   await page.goto('/');
   await page.getByRole('link', { name: /Holdfast and holdfast-ex/ }).click();
   await expect(page.getByRole('heading', { level: 1 })).toContainText('differ by design');
-  await expect(page.getByText('Nothing here was measured')).toBeVisible();
+  await expect(page.getByText('nothing in them was measured')).toBeVisible();
   const hrefs = await page.locator('main a[href*="github.com/djwirz/holdfast"]').evaluateAll((as) => as.map((a) => (a as HTMLAnchorElement).href));
   expect(hrefs.length).toBeGreaterThan(10);
   for (const h of hrefs) expect(h, h).toMatch(/\/(blob|tree)\/[0-9a-f]{40}/);
