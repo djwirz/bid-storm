@@ -1,8 +1,8 @@
 # How Holdfast and holdfast-ex differ by design
 
-Holdfast (TypeScript, Postgres, Redis) and holdfast-ex (Elixir/OTP, Postgres) are two auctions built to one HTTP contract. In both, a bid counts only once a card hold covers it. This page sets out where their designs differ, what a fair test of each difference would need, and what a test on one laptop cannot show. **Nothing here was measured.** No system was run for this page, and it claims no winner. The numbers that come later (stage 3e) will be few, and will be given in words with their spread.
+Holdfast (TypeScript, Postgres, Redis) and holdfast-ex (Elixir/OTP, Postgres) are two auctions built to one HTTP contract. In both, a bid counts only once a card hold covers it. This page has two parts. The design sections (1 to 5) set out where the designs differ, what a fair test of each difference would need, and what a test on one laptop cannot show; they are a reading of the two projects' documents and code, and nothing in them was measured. The last section reports what was run, as it ran: seven recordings, six usable, five of the twelve planned slots empty. The page claims no winner.
 
-It is a reading of the two projects' own documents and code, not a review of either. Links are pinned to the commits that were read:
+The reading is not a review of either project. Links are pinned to the commits that were read:
 
 - **Holdfast** [`427109f`](https://github.com/djwirz/holdfast/tree/427109f8813b6f72a7bb0b8bd42b6033bf250756), the commit holdfast-ex pins for the contract and the comparison's method fixes ([ADR 0012](../adr/0012-comparison-method.md)).
 - **holdfast-ex** [`86713a8`](https://github.com/djwirz/holdfast-ex/tree/86713a82bae199a0c727b47ded34400aa0841386), its default branch on 2026-12-01. The commit the runs use is fixed later, in the run sheet, and this page is re-read against it if it differs ([ADR 0014](../adr/0014-lighter-comparison.md)).
@@ -57,7 +57,7 @@ The two projects' own failure tables ([Holdfast spec §7](https://github.com/djw
 
 | Failure | Holdfast | holdfast-ex | Does the fake cause it? |
 |---|---|---|---|
-| Card declined | Bid `rejected`. | `bid_rejected`. | Yes, about 3% ([`fake.env`](../targets/holdfast/fake.env)). |
+| Card declined | Bid `rejected`. | `bid_rejected`. | Yes, about 3% ([`fake.env`](../../targets/holdfast/fake.env)). |
 | Slow authorize | The caller gets `202` and polls. Answered `pending` after 8 s (per [ADR 0012](../adr/0012-comparison-method.md)). | The same, after 2 s. | Yes, 150 to 500 ms. |
 | Authorize happened, answer lost | `pending`. The reconciler replays the key. | `pending`. The task retries the same key. | Yes, about 3%. |
 | Provider server error | Outcome unknown, retried by key. | Retried by key through the gate. | Yes, every 25th authorization. |
@@ -88,4 +88,4 @@ The two projects' own failure tables ([Holdfast spec §7](https://github.com/djw
 
 ## 6. The measured part
 
-To come, in stage 3e: one request rate, with and without the limit, three runs each. Nothing in it will be called a difference unless every run of one system falls on one side of every run of the other, and a gap will be put down to design only where the reading above gives a reason.
+The plan was one request rate, with and without the limit, three runs each. Nothing was to be called a difference unless every run of one system fell on one side of every run of the other, and a gap was to be put down to design only where the reading above gave a reason. What happened is reported next, as it happened, and it falls short of that plan.

@@ -36,6 +36,6 @@ describe('the comparison document', () => {
 
   it('claims no winner', () => {
     expect(markdown).toMatch(/no winner/i);
-    expect(markdown).toMatch(/Nothing here was measured/);
+    expect(markdown).toMatch(/nothing in them was measured/);
   });
 });
