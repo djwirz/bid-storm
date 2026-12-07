@@ -192,6 +192,15 @@ jobs:
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           wranglerVersion: '4.166.0'
           command: pages deploy dist --project-name=${{ vars.CLOUDFLARE_PROJECT }} --branch=main
+      # An upload that succeeds can still leave the site not serving.
+      - name: Smoke test the live site
+        run: |
+          for i in 1 2 3 4 5; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 https://bid-storm.pages.dev/) || true
+            [ "$code" = 200 ] && exit 0
+            echo "attempt $i: HTTP $code"; sleep 5
+          done
+          echo "::error::bid-storm.pages.dev did not answer 200 (last: $code)"; exit 1
 
   gitleaks:
     name: Secret scan
