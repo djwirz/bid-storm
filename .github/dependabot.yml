@@ -1,0 +1,50 @@
+version: 2
+
+# Monthly. Minor and patch updates arrive grouped; a package's major gets its own PR.
+# Not covered: tool versions written into ci.yml (uv, golangci-lint, wrangler, gitleaks),
+# the Postgres and Redis service images, and the Go, Node and Python versions.
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ['*']
+
+  - package-ecosystem: npm
+    directory: /site
+    schedule:
+      interval: monthly
+    # pnpm refuses very fresh releases, so don't propose them.
+    cooldown:
+      default-days: 7
+    groups:
+      site:
+        patterns: ['*']
+        update-types: [minor, patch]
+    ignore:
+      # The types follow the Node the project runs (site/.nvmrc).
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
+      # typescript-eslint does not support TypeScript 7 yet. Drop this when it does.
+      - dependency-name: typescript
+        update-types: ['version-update:semver-major']
+
+  - package-ecosystem: uv
+    directory: /analysis
+    schedule:
+      interval: monthly
+    groups:
+      analysis:
+        patterns: ['*']
+        update-types: [minor, patch]
+
+  - package-ecosystem: gomod
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      go:
+        patterns: ['*']
+        update-types: [minor, patch]
