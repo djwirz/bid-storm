@@ -122,4 +122,4 @@ The tests passed on all of these.
 
 - Try the pages in other browsers and with a screen reader.
 - Open any of the sixty runs in the detailed view.
-- Further out, and not yet designed ([spec §8](spec.md)): a stand-in that speaks Stripe's own API against a deployed target, and the same storm against a second implementation of the auction.
+- Further out, and not yet designed ([spec §8](spec.md)): a stand-in that speaks Stripe's own API against a deployed target.
