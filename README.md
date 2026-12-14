@@ -11,7 +11,7 @@ One recorded storm on one laptop, against a local Holdfast and its payment fake.
 **Status:** version one (slices 1a to 2d). A storm against a local Holdfast is recorded end to end, converted, checked, and shown on a static page built from one published recording. CI tests it all and deploys the page from `main`. The page includes where each bid's time went, and the recording proxy's cost has been [measured](docs/proxy-cost.md). Each injected fault has a story there, with a ledger of the holds. A second page shows [sweeps](https://bid-storm.pages.dev/sweeps.html) over request rate, hold delay and decline rate. A third page, [Holdfast and holdfast-ex](https://bid-storm.pages.dev/comparison.html), sets out how the two differ by design and reports a comparison run on one laptop as it ran: seven recordings, six usable, five of the twelve planned slots empty, and no winner claimed ([results](docs/comparison/results.md), [ADR 0015](docs/adr/0015-report-the-comparison-as-run.md)). It is a resting place: version one and the comparison are done, and the results page lists what a follow-up would need. Design: [docs/spec.md](docs/spec.md) and [docs/adr/](docs/adr/). Synthetic users and auctions only, against local deployments.
 
 ## The Holdfast family
-One problem, that a bid counts only once a card hold covers it, solved twice behind one HTTP and SSE contract and one page, and recorded from outside. Stripe test mode and synthetic data throughout.
+One problem, that a bid counts only once a card hold covers it, solved twice behind one HTTP and SSE contract and one page, and recorded from outside. No real money and only synthetic data throughout.
 
 | Repo | What it is | See it |
 |---|---|---|
