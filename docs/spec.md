@@ -61,7 +61,7 @@ Checked in 2a: Cloudflare's free limit is 25 MiB per file and the DuckDB-WASM bi
 
 ## 8. Later, not designed here
 - **A Stripe fake and a deployed target.** First measure whether the current fake limits throughput. The better case for a new one is fidelity: speaking Stripe's API would load the target's real adapter. Keep it private, set a budget alarm, check host terms.
-- **Holdfast against holdfast-ex,** the last stage. Not built. Its method is fixed ahead of any run: black boxes only, no tuning once runs begin ([ADR 0012](adr/0012-comparison-method.md), lightened by [ADR 0014](adr/0014-lighter-comparison.md) to one rate, one instance each and twelve runs), with and without a limit of about 25 provider requests a second, imposed by the proxy as a `503` ([ADR 0013](adr/0013-rate-limit-in-the-proxy.md)). What must exist first is listed under ADR 0012's consequences.
+- **Holdfast against holdfast-ex,** the last stage. Built, and reported as run ([ADR 0015](adr/0015-report-the-comparison-as-run.md), [results](comparison/results.md)). Its method was fixed ahead of any run: black boxes only, no tuning once runs begin ([ADR 0012](adr/0012-comparison-method.md), lightened by [ADR 0014](adr/0014-lighter-comparison.md) to one rate, one instance each and twelve runs), with and without a limit of about 25 provider requests a second, imposed by the proxy as a `503` ([ADR 0013](adr/0013-rate-limit-in-the-proxy.md)). What must exist first is listed under ADR 0012's consequences.
 
 ## 9. Open questions
 1. Settled before slice 1b: the proxy is in Go (ADR 0003), confirmed by Dan.

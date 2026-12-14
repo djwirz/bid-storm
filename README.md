@@ -1,6 +1,6 @@
 # bid-storm
 
-A load generator that records every stage of a bid storm against a real-time auction, and a data-deep static site built from those recordings. First target: [Holdfast](https://github.com/djwirz/holdfast), where a bid counts only once a card hold covers it.
+A load generator that records every stage of a bid storm against a real-time auction, and a data-deep static site built from those recordings. It has two targets: [Holdfast](https://github.com/djwirz/holdfast), where a bid counts only once a card hold covers it, and [holdfast-ex](https://github.com/djwirz/holdfast-ex), the same contract built again in Elixir/OTP. [The comparison](https://bid-storm.pages.dev/comparison) reports the two as run on one laptop, with no winner claimed.
 
 The question the data should answer on sight: many bids land at once, they get one agreed order, and none counts without a hold.
 
@@ -9,6 +9,16 @@ The question the data should answer on sight: many bids land at once, they get o
 One recorded storm on one laptop, against a local Holdfast and its payment fake. Dig into it at [bid-storm.pages.dev](https://bid-storm.pages.dev), or read the [case study](docs/case-study.md).
 
 **Status:** version one (slices 1a to 2d). A storm against a local Holdfast is recorded end to end, converted, checked, and shown on a static page built from one published recording. CI tests it all and deploys the page from `main`. The page includes where each bid's time went, and the recording proxy's cost has been [measured](docs/proxy-cost.md). Each injected fault has a story there, with a ledger of the holds. A second page shows [sweeps](https://bid-storm.pages.dev/sweeps.html) over request rate, hold delay and decline rate. A third page, [Holdfast and holdfast-ex](https://bid-storm.pages.dev/comparison.html), sets out how the two differ by design and reports a comparison run on one laptop as it ran: seven recordings, six usable, five of the twelve planned slots empty, and no winner claimed ([results](docs/comparison/results.md), [ADR 0015](docs/adr/0015-report-the-comparison-as-run.md)). It is a resting place: version one and the comparison are done, and the results page lists what a follow-up would need. Design: [docs/spec.md](docs/spec.md) and [docs/adr/](docs/adr/). Synthetic users and auctions only, against local deployments.
+
+## The Holdfast family
+One problem, that a bid counts only once a card hold covers it, solved twice behind one HTTP and SSE contract and one page, and recorded from outside. Stripe test mode and synthetic data throughout.
+
+| Repo | What it is | See it |
+|---|---|---|
+| [holdfast](https://github.com/djwirz/holdfast) | The problem solved in TypeScript, Postgres and Redis: a row lock orders the bids, an outbox and a reconciler settle the holds | [live demo](https://holdfast-web-production-9f4b6a45.up.railway.app) |
+| [holdfast-ex](https://github.com/djwirz/holdfast-ex) | The same contract built again in Elixir/OTP: a process per auction, an append-only event log, holds derived from state | [live demo](https://holdfast-web-production-aa99a8ad.up.railway.app) |
+| [holdfast-web](https://github.com/djwirz/holdfast-web) | The one page, deployed as its own service in front of either | both demos |
+| [bid-storm](https://github.com/djwirz/bid-storm) (this repo) | Records a storm of bids from outside and shows it in data; compares the two as run on one laptop, with no winner claimed | [a recorded storm](https://bid-storm.pages.dev), [the comparison](https://bid-storm.pages.dev/comparison) |
 
 ## Run a storm
 
